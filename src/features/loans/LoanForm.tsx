@@ -9,7 +9,7 @@ import {
 } from '../../hooks/queries/useBookQueries';
 
 import { loanSchema, type LoanFormData } from '../../schemas/loanSchema';
-import { toIsoDate } from '../../utils/formatters';
+import { fromIsoDate, toIsoDate, toLibraryDay } from '../../utils/formatters';
 
 import { Label } from '../../components/ui/Label';
 import { Input } from '../../components/ui/Input';
@@ -33,8 +33,8 @@ export function LoanForm({
   onSubmit,
 }: LoanFormProps) {
   const { t } = useTranslation('loan');
-  const hoje = toIsoDate(new Date());
-  const dataDevolucaoPadrao = new Date();
+  const hoje = toLibraryDay(new Date());
+  const dataDevolucaoPadrao = fromIsoDate(hoje);
   dataDevolucaoPadrao.setDate(dataDevolucaoPadrao.getDate() + 7);
   const devolucaoStr = toIsoDate(dataDevolucaoPadrao);
 

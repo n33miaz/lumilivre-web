@@ -14,6 +14,7 @@ import { useProcessLoanRequest } from '../../hooks/mutations/useLoanMutations';
 import { type SolicitacaoPendente } from '../../services/loanRequestService';
 import { buscarLivrosAgrupados } from '../../services/bookService';
 import { buscarExemplaresPorLivroId } from '../../services/bookCopyService';
+import { LIBRARY_TIME_ZONE } from '../../utils/formatters';
 
 interface LoanModalRequestProps {
   solicitacao: SolicitacaoPendente | null;
@@ -115,6 +116,7 @@ export function LoanModalRequest({
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
+        timeZone: LIBRARY_TIME_ZONE,
       })
     : '';
 

@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -76,7 +82,7 @@ describe('EmprestimosPage', () => {
   it.each([
     ['America/Sao_Paulo', '2026-03-10T22:00:00-03:00', '2026-03-10'],
     ['Asia/Tokyo', '2026-03-10T22:00:00+09:00', '2026-03-10'],
-    ['Asia/Tokyo', '2026-03-10T08:00:00+09:00', '2026-03-10'],
+    ['Asia/Tokyo', '2026-03-11T08:00:00+09:00', '2026-03-10'],
     ['America/Sao_Paulo', '2026-04-30T22:00:00-03:00', '2026-04-30'],
     ['America/Sao_Paulo', '2026-12-31T22:00:00-03:00', '2026-12-31'],
   ])('in %s at %s, "due today" asks for %s', (zone, now, today) => {
@@ -101,7 +107,7 @@ describe('EmprestimosPage', () => {
       '2026-03-10T12:00:00-03:00',
     ],
     ['America/Sao_Paulo', '2026-03-10T09:00:00-03:00', '2026-03-11T01:00:00Z'],
-    ['Asia/Tokyo', '2026-03-10T09:00:00+09:00', '2026-03-09T16:00:00Z'],
+    ['Asia/Tokyo', '2026-03-11T08:00:00+09:00', '2026-03-11T01:00:00Z'],
   ])('in %s at %s, a loan due on %s is due today', (zone, now, dueAt) => {
     vi.stubEnv('TZ', zone);
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
@@ -128,7 +134,7 @@ describe('EmprestimosPage', () => {
 
   it.each([
     ['America/Sao_Paulo', '2026-03-11T01:00:00Z', '10/03/2026', false],
-    ['Asia/Tokyo', '2026-03-10T16:00:00Z', '11/03/2026', true],
+    ['Asia/Tokyo', '2026-03-10T16:00:00Z', '10/03/2026', false],
     ['America/Sao_Paulo', '2026-03-11', '11/03/2026', true],
     ['Asia/Tokyo', '2026-03-11', '11/03/2026', true],
   ])('in %s, a return on %s shows %s, late: %s', (zone, at, shown, late) => {
@@ -181,6 +187,29 @@ describe('EmprestimosPage', () => {
       });
     },
   );
+
+  it.each([
+    'America/Sao_Paulo',
+    'Europe/Lisbon',
+    'Asia/Tokyo',
+    'Pacific/Kiritimati',
+  ])('in %s, a loan due at night is due on the library day', (zone) => {
+    vi.stubEnv('TZ', zone);
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-03-25T01:30:00Z'),
+    });
+
+    const row = renderPage({ dataDevolucao: '2026-03-25T01:00:00Z' });
+    expect(row.getByText('24/03/2026')).toBeInTheDocument();
+    expect(row.getByText('Vence Hoje')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Vence hoje/ }));
+    expect(vi.mocked(useEmprestimos).mock.lastCall?.[4]).toEqual({
+      dataDevolucao: '2026-03-24',
+      dataDevolucaoInicio: '2026-03-24',
+    });
+  });
 
   it('moves "due today" to the new day on the first render after midnight', () => {
     vi.stubEnv('TZ', 'America/Sao_Paulo');

@@ -22,12 +22,7 @@ import {
   useEmprestimoStatusSummary,
 } from '../../hooks/queries/useLoanQueries';
 import { type EmprestimoListagemDTO } from '../../services/loanService';
-import {
-  formatarNome,
-  fromIsoDate,
-  toIsoDate,
-  toLocalDay,
-} from '../../utils/formatters';
+import { formatarNome, fromIsoDate, toLibraryDay } from '../../utils/formatters';
 import { useTablePageSize } from '../../hooks/useTablePageSize';
 
 type StatusEmprestimoDisplay =
@@ -242,7 +237,7 @@ export function EmprestimosPage() {
   }, [sortConfig]);
 
   // Fora dos memos: depois da meia-noite, o próximo render já usa o novo dia.
-  const hoje = toIsoDate(new Date());
+  const hoje = toLibraryDay(new Date());
 
   const filtersForHook = useMemo(() => {
     const filtrosParaApi: Record<string, unknown> = { ...activeFilters };
@@ -276,9 +271,9 @@ export function EmprestimosPage() {
 
     return pageData.content.map(
       (item: EmprestimoListagemDTO, index: number) => {
-        const diaEmprestimo = toLocalDay(item.dataEmprestimo);
-        const diaDevolucao = toLocalDay(item.dataDevolucao);
-        const diaRetorno = toLocalDay(item.dataRetorno);
+        const diaEmprestimo = toLibraryDay(item.dataEmprestimo);
+        const diaDevolucao = toLibraryDay(item.dataDevolucao);
+        const diaRetorno = toLibraryDay(item.dataRetorno);
 
         const prazo = fromIsoDate(diaDevolucao).getTime();
         const devolvidoComAtraso =

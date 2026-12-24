@@ -1,0 +1,29 @@
+import { ESLint } from 'eslint';
+import { describe, expect, it } from 'vitest';
+
+const eslint = new ESLint();
+
+const dateErrors = async (code: string) => {
+  const [result] = await eslint.lintText(code, { filePath: 'src/example.ts' });
+  return result.messages.filter((m) => m.ruleId === 'no-restricted-syntax');
+};
+
+describe('lint of dates', () => {
+  it.each([
+    "new Date().toISOString().split('T')",
+    'new Date().toISOString().slice(0, 10)',
+    'new Date().toISOString().substring(0, 10)',
+    "new Date('2026-03-10')",
+  ])('reports %s', async (expression) => {
+    expect(await dateErrors(`export const x = ${expression};`)).toHaveLength(1);
+  });
+
+  it.each([
+    'new Date().toISOString()',
+    'new Date().toISOString().substring(0, 16)',
+    "new Date('2026-03-10T12:00:00-03:00')",
+    'new Date(2026, 2, 10)',
+  ])('accepts %s', async (expression) => {
+    expect(await dateErrors(`export const x = ${expression};`)).toHaveLength(0);
+  });
+});

@@ -26,7 +26,12 @@ import { TableFooter } from '../../components/ui/TableFooter';
 import { Modal } from '../../components/ui/Modal';
 import { ModalLoanDetails } from '../../features/loans/LoanModalDetails';
 import { LoanModalRequest } from '../../features/loans/LoanModalRequest';
-import { formatarNome, toIsoDate } from '../../utils/formatters';
+import {
+  formatarNome,
+  fromIsoDate,
+  toIsoDate,
+  toLibraryDay,
+} from '../../utils/formatters';
 import {
   useTablePageSize,
   type PageSizeChoice,
@@ -219,7 +224,7 @@ export function DashboardPage() {
       leitorMatricula: s.leitorMatricula,
       livro: s.livroNome,
       exemplarTombo: s.exemplarTombo,
-      solicitacao: new Date(s.dataSolicitacao),
+      solicitacao: fromIsoDate(toLibraryDay(s.dataSolicitacao)),
       rawDataSolicitacao: s.dataSolicitacao,
     }));
   }, [solicitacoes.data]);
@@ -287,7 +292,7 @@ export function DashboardPage() {
   const filteredMonthly = useMemo(() => {
     const src = emprestimosPorMes.data ?? [];
     if (period === 'ytd') {
-      const year = new Date().getFullYear();
+      const year = fromIsoDate(toLibraryDay(new Date())).getFullYear();
       return src.filter(
         (item) => new Date(`${item.mes}T00:00:00`).getFullYear() === year,
       );

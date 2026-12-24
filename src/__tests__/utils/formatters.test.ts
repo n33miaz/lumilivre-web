@@ -1,9 +1,10 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   formatarNome,
   fromIsoDate,
+  fromLibraryDay,
   toIsoDate,
-  toLocalDay,
+  toLibraryDay,
 } from '../../utils/formatters';
 
 describe('formatarNome', () => {
@@ -65,21 +66,47 @@ describe.each(['America/Sao_Paulo', 'Asia/Tokyo'])(
   },
 );
 
-describe('toLocalDay', () => {
+describe.each([
+  'America/Sao_Paulo',
+  'Europe/Lisbon',
+  'Asia/Tokyo',
+  'Pacific/Kiritimati',
+])('toLibraryDay and fromLibraryDay in %s', (zone) => {
+  beforeEach(() => void vi.stubEnv('TZ', zone));
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
-    ['America/Sao_Paulo', '2026-03-25T01:00:00Z', '2026-03-24'],
-    ['America/Sao_Paulo', '2026-03-25T12:00:00-03:00', '2026-03-25'],
-    ['America/Sao_Paulo', '2026-03-25', '2026-03-25'],
-    ['Asia/Tokyo', '2026-03-24T16:00:00Z', '2026-03-25'],
-    ['Asia/Tokyo', '2026-03-25', '2026-03-25'],
-  ])('in %s, reads %s as %s', (zone, value, day) => {
-    vi.stubEnv('TZ', zone);
-    expect(toLocalDay(value)).toBe(day);
+    ['2026-03-25T01:00:00Z', '2026-03-24'],
+    ['2026-03-25T02:59:59Z', '2026-03-24'],
+    ['2026-03-25T03:00:00Z', '2026-03-25'],
+    ['2026-03-25T12:00:00-03:00', '2026-03-25'],
+    ['2027-01-01T08:00:00+09:00', '2026-12-31'],
+    ['2026-03-25', '2026-03-25'],
+  ])('reads %s as %s', (value, day) => {
+    expect(toLibraryDay(value)).toBe(day);
   });
 
+  it('reads a Date as the library day', () => {
+    expect(toLibraryDay(new Date('2026-03-25T01:00:00Z'))).toBe('2026-03-24');
+  });
+
+  // 2018-11-04 e 2019-02-16: começo e fim do horário de verão da biblioteca.
+  it.each(['2018-11-04', '2019-02-16', '2028-02-29', '2026-12-31'])(
+    'reads back %s after writing it',
+    (day) => {
+      const instant = fromLibraryDay(day);
+      expect(instant).toBe(`${day}T12:00:00-03:00`);
+      expect(toLibraryDay(instant)).toBe(day);
+    },
+  );
+});
+
+describe('empty library days', () => {
   it.each(['', null, undefined])('keeps %j empty', (value) => {
-    expect(toLocalDay(value)).toBe('');
+    expect(toLibraryDay(value)).toBe('');
+  });
+
+  it('writes no instant for an empty day', () => {
+    expect(fromLibraryDay('')).toBe('');
   });
 });
