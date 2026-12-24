@@ -351,11 +351,19 @@ export function ContentForm({
               </div>
             )
           ) : (
-            <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-3 flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-800/50">
+            <div className="relative border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-3 flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-800/50">
               <UploadIcon className="w-6 h-6 mb-1 opacity-50 dark:invert" />
+              {/* Antes do rótulo, que mostra o foco do campo (`peer`). */}
+              <input
+                id="docFile"
+                type="file"
+                accept="application/pdf"
+                onChange={handlePdfChange}
+                className="peer sr-only"
+              />
               <label
                 htmlFor="docFile"
-                className="cursor-pointer text-lumi-primary font-bold hover:underline text-sm text-center"
+                className="cursor-pointer rounded-sm peer-focus-visible:ring-2 peer-focus-visible:ring-lumi-primary text-lumi-primary font-bold hover:underline text-sm text-center"
               >
                 {docFile
                   ? docFile.name
@@ -363,13 +371,6 @@ export function ContentForm({
                     ? t('form.document.replace')
                     : t('form.document.select')}
               </label>
-              <input
-                id="docFile"
-                type="file"
-                accept="application/pdf"
-                onChange={handlePdfChange}
-                className="hidden"
-              />
               {docFile && (
                 <button
                   type="button"

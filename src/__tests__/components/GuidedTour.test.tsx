@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GuidedTour } from '../../components/GuidedTour';
 
@@ -90,4 +90,56 @@ describe('GuidedTour', () => {
       expect(text).not.toMatch(ADMIN_SETTINGS);
     },
   );
+
+  describe('keyboard', () => {
+    const press = (key: string, shiftKey = false) =>
+      fireEvent.keyDown(document.activeElement!, { key, shiftKey });
+    const button = (name: string) => screen.getByRole('button', { name });
+    let opener: HTMLButtonElement;
+
+    beforeEach(() => {
+      auth.role = 'ADMIN';
+      opener = document.createElement('button');
+      document.body.appendChild(opener);
+      opener.focus();
+    });
+
+    afterEach(() => opener.remove());
+
+    it('takes the focus, keeps it and gives it back', () => {
+      render(<GuidedTour />);
+      expect(screen.getByRole('dialog')).toHaveFocus();
+
+      press('Tab', true);
+      expect(button('Próximo')).toHaveFocus();
+      press('Tab');
+      expect(button('Pular')).toHaveFocus();
+
+      fireEvent.click(button('Pular'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(opener).toHaveFocus();
+    });
+
+    it('keeps the focus when the focused button leaves the step', () => {
+      render(<GuidedTour />);
+      press('ArrowRight');
+      button('Voltar').focus();
+      fireEvent.click(button('Voltar'));
+
+      expect(screen.queryByRole('button', { name: 'Voltar' })).toBeNull();
+      expect(screen.getByRole('dialog')).toHaveFocus();
+    });
+
+    it('walks with the arrows and leaves once with Escape', () => {
+      render(<GuidedTour />);
+      press('ArrowRight');
+      expect(screen.getByText('2 de 6')).toBeInTheDocument();
+      press('ArrowLeft');
+      expect(screen.getByText('1 de 6')).toBeInTheDocument();
+
+      press('Escape');
+      expect(auth.completeTour).toHaveBeenCalledTimes(1);
+      expect(opener).toHaveFocus();
+    });
+  });
 });

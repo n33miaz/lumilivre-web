@@ -11,6 +11,7 @@ import SearchIcon from '../../assets/icons/search.svg?react';
 import { LocaleSwitcher } from '../../components/ui/LocaleSwitcher';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { isDialogOpen } from '../../hooks/useDialogKeyboard';
 import { usePresence } from '../../hooks/usePresence';
 import {
   getDefaultRouteForRole,
@@ -160,6 +161,9 @@ export function Header({ isSidebarExpanded, setSidebarExpanded }: HeaderProps) {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        // A busca fica atrás do diálogo; levar o foco até lá perderia o que
+        // está aberto nele.
+        if (isDialogOpen()) return;
         searchInputRef.current?.focus();
       }
     };

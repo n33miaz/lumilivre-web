@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../contexts/AuthContext';
+import { useDialogKeyboard } from '../hooks/useDialogKeyboard';
 import { hasCapability, type Capability } from '../utils/roleCapabilities';
 
 interface TourStep {
@@ -113,11 +114,19 @@ export function GuidedTour() {
   }, [steps]);
   const back = useCallback(() => setStep((s) => Math.max(0, s - 1)), []);
 
+  const dialogRef = useDialogKeyboard<HTMLDivElement>(shouldShow, finish);
+
+  // "Voltar" some no primeiro passo e levaria o foco junto.
+  useEffect(() => {
+    if (shouldShow && document.activeElement === document.body) {
+      dialogRef.current?.focus();
+    }
+  }, [shouldShow, step, dialogRef]);
+
   useEffect(() => {
     if (!shouldShow) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') finish();
-      else if (e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight') {
         if (step >= steps.length - 1) finish();
         else next();
       } else if (e.key === 'ArrowLeft') back();
@@ -177,11 +186,13 @@ export function GuidedTour() {
       )}
 
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-live="polite"
         aria-label={t(current.titleKey)}
-        className="absolute rounded-2xl bg-white dark:bg-dark-card shadow-glow p-5 border border-gray-200/70 dark:border-white/10"
+        tabIndex={-1}
+        className="absolute outline-none rounded-2xl bg-white dark:bg-dark-card shadow-glow p-5 border border-gray-200/70 dark:border-white/10"
         style={cardStyle}
       >
         <div className="text-[11px] font-bold uppercase tracking-wider text-lumi-primary dark:text-lumi-label">
