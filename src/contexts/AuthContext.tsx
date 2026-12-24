@@ -28,6 +28,7 @@ type StoredUser = Omit<User, 'token'> & { token?: string };
 
 const USER_STORAGE_KEY = 'user';
 const TOKEN_STORAGE_KEY = 'authToken';
+const TOUR_STORAGE_PREFIX = 'lumilivre.tour.completed.';
 
 const splitUserForStorage = (userData: User) => {
   const profile: StoredUser = { ...userData };
@@ -52,9 +53,18 @@ const clearPersistedUser = () => {
   localStorage.removeItem(TOKEN_STORAGE_KEY);
 };
 
-const withKnownRole = (userData: User): User => ({
+// Só a marca de tour concluído é comum às abas, uma chave por conta. Perfil e
+// token continuam no sessionStorage.
+const rememberTourCompleted = (accountId: string) =>
+  localStorage.setItem(`${TOUR_STORAGE_PREFIX}${accountId}`, 'true');
+
+const isTourCompleted = (accountId: string) =>
+  localStorage.getItem(`${TOUR_STORAGE_PREFIX}${accountId}`) === 'true';
+
+const withLocalState = (userData: User): User => ({
   ...userData,
   role: normalizeRole(userData.role) ?? userData.role,
+  ...(isTourCompleted(userData.id) ? { guidedTourCompleted: true } : {}),
 });
 
 /** E-mail da conta dona do token (`sub`); `undefined` se não der para ler. */
@@ -76,21 +86,40 @@ const belongsTo = (token: string, profile: StoredUser): boolean => {
   );
 };
 
+const isStoredUser = (value: unknown): value is StoredUser => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { id, email, role } = value as Record<string, unknown>;
+  return (
+    (typeof id === 'string' || typeof id === 'number') &&
+    typeof email === 'string' &&
+    typeof role === 'string'
+  );
+};
+
+/** Perfil contido no texto salvo; `null` se for qualquer outra coisa. */
+const parseStoredUser = (stored: string): StoredUser | null => {
+  try {
+    const value: unknown = JSON.parse(stored);
+    return isStoredUser(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Versões anteriores guardavam o perfil no localStorage, comum a todas as abas.
  * A aba dona do token leva esse perfil para si e apaga a entrada antiga; as
- * outras não tocam nela, porque ainda pode ser de alguém.
+ * outras não tocam nela, porque ainda pode ser de alguém. O que não é um perfil
+ * não é de ninguém e sai na primeira leitura.
  */
 const takeSharedUser = (tabToken: string | null): User | null => {
   const sharedUser = localStorage.getItem(USER_STORAGE_KEY);
   if (!sharedUser) return null;
 
-  let profile: StoredUser;
-  try {
-    profile = JSON.parse(sharedUser) as StoredUser;
-  } catch (error) {
+  const profile = parseStoredUser(sharedUser);
+  if (!profile) {
     localStorage.removeItem(USER_STORAGE_KEY);
-    throw error;
+    return null;
   }
 
   const token = tabToken ?? profile.token;
@@ -116,7 +145,7 @@ const loadPersistedUser = (): User | null => {
     clearPersistedUser();
     return null;
   }
-  return withKnownRole(userData);
+  return withLocalState(userData);
 };
 
 interface AuthContextType {
@@ -202,8 +231,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const completeTour = useCallback(() => {
     // Best-effort: registra a conclusão no backend (idempotente). Se falhar,
-    // o flip local abaixo evita reabrir o tour nesta sessão e o backend volta
-    // a informar guidedTourCompleted=false no próximo login.
+    // a marca local abaixo ainda evita reabrir o tour neste navegador; em outro,
+    // o backend volta a informar guidedTourCompleted=false no login.
     api.post('/api/users/me/complete-tour').catch((error) => {
       console.warn('Falha ao registrar a conclusão do tour guiado:', error);
     });
@@ -211,6 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const updatedUser = { ...user, guidedTourCompleted: true };
       setUser(updatedUser);
       persistUser(updatedUser);
+      rememberTourCompleted(user.id);
     }
   }, [user]);
 
@@ -289,7 +319,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, clearSession, addToast, t]);
 
   const login = (userData: User) => {
-    const signedInUser = withKnownRole(userData);
+    const signedInUser = withLocalState(userData);
     setUser(signedInUser);
     persistUser(signedInUser);
     api.defaults.headers.common['Authorization'] =

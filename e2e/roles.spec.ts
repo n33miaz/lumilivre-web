@@ -33,13 +33,16 @@ const READER_PATHS = [
   '/api/courses',
   '/api/academic-modules',
   '/api/study-shifts',
+  '/api/users/me/complete-tour',
 ];
+
+type Role = 'ADMIN' | 'LIBRARIAN' | 'READER';
 
 /**
  * Answers every API call the way the server would for the given role and
  * returns the list of paths that were refused with 403.
  */
-async function mockApiAs(page: Page, role: 'LIBRARIAN' | 'READER') {
+async function mockApiAs(page: Page, role: Role, account: object = {}) {
   const refused: string[] = [];
 
   await page.route('**/api/**', (route) => {
@@ -53,6 +56,7 @@ async function mockApiAs(page: Page, role: 'LIBRARIAN' | 'READER') {
           role,
           token: 'fake-jwt-token',
           initialPasswordChange: false,
+          ...account,
         },
       });
     }
@@ -139,4 +143,73 @@ test('a tab that ends its session leaves the other one signed in', async ({
     librarianTab.locator('aside').getByRole('link', { name: 'Livros' }),
   ).toBeVisible();
   expect(librarianTab.url()).toContain('/admin/dashboard');
+});
+
+const NEW_ACCOUNT = { guidedTourCompleted: false };
+
+const tourOf = (page: Page) => page.getByRole('dialog');
+
+/** Walks the tour to its last step and returns the text of every step. */
+async function readTour(page: Page) {
+  const tour = tourOf(page);
+  const next = tour.getByRole('button', { name: 'Próximo' });
+  await expect(tour).toBeVisible();
+
+  const steps = [await tour.innerText()];
+  while (await next.isVisible()) {
+    await next.click();
+    steps.push(await tour.innerText());
+  }
+  return steps.join('\n');
+}
+
+const STAFF_PAGES = 'Início, Livros, Leitores, Empréstimos';
+const LIBRARY_TYPE = 'tipo de biblioteca';
+
+for (const { role, home, staffPages, libraryType } of [
+  { role: 'ADMIN', home: 'dashboard', staffPages: true, libraryType: true },
+  { role: 'LIBRARIAN', home: 'dashboard', staffPages: true, libraryType: false },
+  { role: 'READER', home: 'ranking', staffPages: false, libraryType: false },
+] as const) {
+  test(`the tour shows ${role} only what the role can open`, async ({
+    page,
+  }) => {
+    await mockApiAs(page, role, NEW_ACCOUNT);
+    await login(page);
+    await page.waitForURL(`**/admin/${home}`);
+
+    const text = await readTour(page);
+
+    expect(text.includes(STAFF_PAGES)).toBe(staffPages);
+    expect(text.includes(LIBRARY_TYPE)).toBe(libraryType);
+  });
+}
+
+test('a finished tour stays closed in the other tabs of the account', async ({
+  page: firstTab,
+  context,
+}) => {
+  const secondTab = await context.newPage();
+  for (const tab of [firstTab, secondTab]) {
+    await mockApiAs(tab, 'READER', NEW_ACCOUNT);
+    await login(tab);
+    await tab.waitForURL('**/admin/ranking');
+    await expect(tourOf(tab)).toBeVisible();
+  }
+
+  await readTour(secondTab);
+  await tourOf(secondTab).getByRole('button', { name: 'Concluir' }).click();
+  await expect(tourOf(secondTab)).toHaveCount(0);
+
+  await firstTab.reload();
+  await expect(
+    firstTab.getByRole('heading', { name: 'Classificação dos Leitores' }),
+  ).toBeVisible();
+  await expect(tourOf(firstTab)).toHaveCount(0);
+
+  const otherAccountTab = await context.newPage();
+  await mockApiAs(otherAccountTab, 'READER', { ...NEW_ACCOUNT, id: '2' });
+  await login(otherAccountTab);
+  await otherAccountTab.waitForURL('**/admin/ranking');
+  await expect(tourOf(otherAccountTab)).toBeVisible();
 });

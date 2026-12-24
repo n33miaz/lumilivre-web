@@ -10,13 +10,29 @@ interface TourStep {
   selector?: string;
   titleKey: string;
   bodyKey: string;
+  /** Text for roles that hold every listed capability; the others get `bodyKey`. */
+  extended?: { needs: Capability[]; bodyKey: string };
   /** Only for roles with this capability. Absent = everyone. */
   capability?: Capability;
 }
 
 const STEPS: TourStep[] = [
   { titleKey: 'tour.welcome.title', bodyKey: 'tour.welcome.body' },
-  { selector: '[data-tour="sidebar"]', titleKey: 'tour.sidebar.title', bodyKey: 'tour.sidebar.body' },
+  {
+    selector: '[data-tour="sidebar"]',
+    titleKey: 'tour.sidebar.title',
+    bodyKey: 'tour.sidebar.body',
+    // The pages this text names, with the capabilities the Sidebar asks for.
+    extended: {
+      needs: [
+        'canViewDashboard',
+        'canManageBooks',
+        'canManageReaders',
+        'canManageLoans',
+      ],
+      bodyKey: 'tour.sidebar.staff_body',
+    },
+  },
   { selector: '[data-tour="global-search"]', titleKey: 'tour.search.title', bodyKey: 'tour.search.body' },
   {
     selector: '[data-tour="notifications"]',
@@ -25,7 +41,15 @@ const STEPS: TourStep[] = [
     // Same rule as the bell in NotificationsBell.
     capability: 'canViewDashboard',
   },
-  { titleKey: 'tour.settings.title', bodyKey: 'tour.settings.body' },
+  {
+    titleKey: 'tour.settings.title',
+    bodyKey: 'tour.settings.body',
+    extended: {
+      needs: ['canManageUsers'],
+      bodyKey: 'tour.settings.admin_body',
+    },
+    capability: 'canViewSettings',
+  },
   { titleKey: 'tour.finish.title', bodyKey: 'tour.finish.body' },
 ];
 
@@ -47,6 +71,10 @@ export function GuidedTour() {
     () =>
       STEPS.filter(
         ({ capability }) => !capability || hasCapability(role, capability),
+      ).map(({ extended, ...step }) =>
+        extended?.needs.every((needed) => hasCapability(role, needed))
+          ? { ...step, bodyKey: extended.bodyKey }
+          : step,
       ),
     [role],
   );
@@ -113,6 +141,11 @@ export function GuidedTour() {
     // Prefere abaixo do alvo; se não couber, acima.
     const below = rect.bottom + PAD;
     const placeAbove = below + 180 > vh && rect.top - PAD - 180 > 0;
+    if (!placeAbove && below + 180 > vh) {
+      // Alvo da altura da tela (menu lateral): o card fica ao lado, não fora dela.
+      const beside = Math.min(rect.right + 2 * PAD, vw - width - PAD);
+      return { bottom: 2 * PAD, left: Math.max(PAD, beside), width };
+    }
     const top = placeAbove ? Math.max(PAD, rect.top - PAD - 180) : below;
     let left = rect.left + rect.width / 2 - width / 2;
     left = Math.max(PAD, Math.min(left, vw - width - PAD));
