@@ -14,6 +14,7 @@ import { useToast } from './ToastContext';
 import { queryClient } from '../services/queryClient';
 import { encerrarSessao } from '../services/authService';
 import { normalizeRole } from '../utils/roleCapabilities';
+import { isRecord, readStoredJson } from '../utils/storedJson';
 
 interface User {
   id: string;
@@ -87,8 +88,8 @@ const belongsTo = (token: string, profile: StoredUser): boolean => {
 };
 
 const isStoredUser = (value: unknown): value is StoredUser => {
-  if (typeof value !== 'object' || value === null) return false;
-  const { id, email, role } = value as Record<string, unknown>;
+  if (!isRecord(value)) return false;
+  const { id, email, role } = value;
   return (
     (typeof id === 'string' || typeof id === 'number') &&
     typeof email === 'string' &&
@@ -96,15 +97,14 @@ const isStoredUser = (value: unknown): value is StoredUser => {
   );
 };
 
-/** Perfil contido no texto salvo; `null` se for qualquer outra coisa. */
-const parseStoredUser = (stored: string): StoredUser | null => {
-  try {
-    const value: unknown = JSON.parse(stored);
-    return isStoredUser(value) ? value : null;
-  } catch {
-    return null;
-  }
-};
+/** Perfil salvo no storage; `null` se for qualquer outra coisa. */
+const readStoredUser = (storage: Storage) =>
+  readStoredJson<StoredUser | null>(
+    storage,
+    USER_STORAGE_KEY,
+    isStoredUser,
+    null,
+  );
 
 /**
  * Versões anteriores guardavam o perfil no localStorage, comum a todas as abas.
@@ -113,10 +113,7 @@ const parseStoredUser = (stored: string): StoredUser | null => {
  * não é de ninguém e sai na primeira leitura.
  */
 const takeSharedUser = (tabToken: string | null): User | null => {
-  const sharedUser = localStorage.getItem(USER_STORAGE_KEY);
-  if (!sharedUser) return null;
-
-  const profile = parseStoredUser(sharedUser);
+  const profile = readStoredUser(localStorage);
   if (!profile) {
     localStorage.removeItem(USER_STORAGE_KEY);
     return null;
@@ -131,17 +128,21 @@ const takeSharedUser = (tabToken: string | null): User | null => {
   return userData;
 };
 
+const loadTabUser = (token: string): User | null => {
+  const profile = readStoredUser(sessionStorage);
+  return profile && { ...profile, token };
+};
+
 const loadPersistedUser = (): User | null => {
   const token = sessionStorage.getItem(TOKEN_STORAGE_KEY);
-  const tabUser = sessionStorage.getItem(USER_STORAGE_KEY);
 
   const userData =
-    token && tabUser
-      ? { ...(JSON.parse(tabUser) as StoredUser), token }
+    token && sessionStorage.getItem(USER_STORAGE_KEY)
+      ? loadTabUser(token)
       : takeSharedUser(token);
 
   if (!userData) {
-    // Token sem perfil não é sessão: não pode seguir nas requisições.
+    // Token sem perfil legível não é sessão: não pode seguir nas requisições.
     clearPersistedUser();
     return null;
   }
