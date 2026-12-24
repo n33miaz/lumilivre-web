@@ -3,19 +3,28 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../contexts/AuthContext';
+import { hasCapability, type Capability } from '../utils/roleCapabilities';
 
 interface TourStep {
   /** Optional CSS selector for the highlighted target. Absent = centered card. */
   selector?: string;
   titleKey: string;
   bodyKey: string;
+  /** Only for roles with this capability. Absent = everyone. */
+  capability?: Capability;
 }
 
 const STEPS: TourStep[] = [
   { titleKey: 'tour.welcome.title', bodyKey: 'tour.welcome.body' },
   { selector: '[data-tour="sidebar"]', titleKey: 'tour.sidebar.title', bodyKey: 'tour.sidebar.body' },
   { selector: '[data-tour="global-search"]', titleKey: 'tour.search.title', bodyKey: 'tour.search.body' },
-  { selector: '[data-tour="notifications"]', titleKey: 'tour.notifications.title', bodyKey: 'tour.notifications.body' },
+  {
+    selector: '[data-tour="notifications"]',
+    titleKey: 'tour.notifications.title',
+    bodyKey: 'tour.notifications.body',
+    // Same rule as the bell in NotificationsBell.
+    capability: 'canViewDashboard',
+  },
   { titleKey: 'tour.settings.title', bodyKey: 'tour.settings.body' },
   { titleKey: 'tour.finish.title', bodyKey: 'tour.finish.body' },
 ];
@@ -33,7 +42,15 @@ export function GuidedTour() {
   const shouldShow =
     !!user && user.guidedTourCompleted === false && !user.isInitialPassword && !dismissed;
 
-  const current = STEPS[step];
+  const role = user?.role;
+  const steps = useMemo(
+    () =>
+      STEPS.filter(
+        ({ capability }) => !capability || hasCapability(role, capability),
+      ),
+    [role],
+  );
+  const current = steps[step];
 
   const measure = useCallback(() => {
     if (!current?.selector) {
@@ -64,8 +81,8 @@ export function GuidedTour() {
   }, [completeTour]);
 
   const next = useCallback(() => {
-    setStep((s) => (s >= STEPS.length - 1 ? s : s + 1));
-  }, []);
+    setStep((s) => (s >= steps.length - 1 ? s : s + 1));
+  }, [steps]);
   const back = useCallback(() => setStep((s) => Math.max(0, s - 1)), []);
 
   useEffect(() => {
@@ -73,13 +90,13 @@ export function GuidedTour() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') finish();
       else if (e.key === 'ArrowRight') {
-        if (step >= STEPS.length - 1) finish();
+        if (step >= steps.length - 1) finish();
         else next();
       } else if (e.key === 'ArrowLeft') back();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [shouldShow, step, next, back, finish]);
+  }, [shouldShow, step, steps, next, back, finish]);
 
   const cardStyle = useMemo<React.CSSProperties>(() => {
     const vw = window.innerWidth;
@@ -104,7 +121,7 @@ export function GuidedTour() {
 
   if (!shouldShow) return null;
 
-  const isLast = step >= STEPS.length - 1;
+  const isLast = step >= steps.length - 1;
 
   return createPortal(
     <div className="fixed inset-0 z-[9998] animate-fade-in" aria-hidden={false}>
@@ -135,7 +152,7 @@ export function GuidedTour() {
         style={cardStyle}
       >
         <div className="text-[11px] font-bold uppercase tracking-wider text-lumi-primary dark:text-lumi-label">
-          {t('tour.step_of', { current: step + 1, total: STEPS.length })}
+          {t('tour.step_of', { current: step + 1, total: steps.length })}
         </div>
         <h3 className="font-display font-bold text-lg text-gray-900 dark:text-white mt-1">
           {t(current.titleKey)}

@@ -26,11 +26,18 @@ import {
 } from '../../services/settingsService';
 import { AppVersionTab } from '../../features/admin/AppVersionTab';
 import { apkLinkProps } from '../../utils/apkDownload';
+import { normalizeRole, type UserRole } from '../../utils/roleCapabilities';
 import { AuditTab } from '../../features/admin/AuditTab';
 import { UsersTab } from '../../features/users/UsersTab';
 
 type ThemeValue = 'light' | 'dark' | 'system';
 type AdminTab = 'geral' | 'version' | 'audit' | 'users';
+
+const TITLE_KEYS = {
+  ADMIN: 'page.title.admin',
+  LIBRARIAN: 'page.title.librarian',
+  READER: 'page.title.reader',
+} as const satisfies Record<UserRole, string>;
 
 interface SettingsRowProps {
   icon: ReactNode;
@@ -113,6 +120,7 @@ export function ConfiguracoesPage() {
     isLoading: isConfigLoading,
   } = useLibraryConfig();
   const isAdmin = user?.role === 'ADMIN';
+  const titleKey = TITLE_KEYS[normalizeRole(user?.role) ?? 'READER'];
 
   const [activeTab, setActiveTab] = useState<AdminTab>('geral');
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -404,9 +412,7 @@ export function ConfiguracoesPage() {
           </div>
           <div>
             <h1 className="font-display font-extrabold text-3xl text-gray-900 dark:text-white">
-              {isAdmin
-                ? t('page.title.admin')
-                : t('page.title.librarian')}
+              {t(titleKey)}
             </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
               {t('page.subtitle')}
