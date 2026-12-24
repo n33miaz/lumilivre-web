@@ -23,6 +23,9 @@ interface OpenDialog {
 /** Diálogos abertos, do primeiro ao mais recente. Só o último responde. */
 const openDialogs: OpenDialog[] = [];
 
+/** Há um diálogo aberto? Para os atalhos da página, que esperam ele fechar. */
+export const isDialogOpen = () => openDialogs.length > 0;
+
 const trapTab = (event: KeyboardEvent, dialog: OpenDialog) => {
   const { element } = dialog;
   const tabbables = getTabbables(element);

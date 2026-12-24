@@ -14,6 +14,7 @@ import CalendarIcon from '../../assets/icons/date.svg?react';
 import ArrowLeftIcon from '../../assets/icons/arrow-left.svg?react';
 import ArrowRightIcon from '../../assets/icons/arrow-right.svg?react';
 import ArrowDropIcon from '../../assets/icons/arrow-drop.svg?react';
+import { popupVisibility } from './popupVisibility';
 
 interface CustomDatePickerProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
@@ -54,6 +55,9 @@ export const CustomDatePicker = forwardRef<
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLButtonElement>(null);
+  /** O foco volta ao campo sem reabrir o calendário. */
+  const keepClosedRef = useRef(false);
 
   useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
 
@@ -91,10 +95,13 @@ export const CustomDatePicker = forwardRef<
 
       setDirection(newDirection);
 
-      setCoords({
-        top: top,
-        left: rect.left,
-      });
+      // Rolar a lista de anos também passa por aqui. Sem mudança de posição não
+      // há nova renderização, que traria a lista de volta ao ano escolhido.
+      setCoords((prev) =>
+        prev.top === top && prev.left === rect.left
+          ? prev
+          : { top, left: rect.left },
+      );
     }
   }, [isOpen]);
 
@@ -130,6 +137,64 @@ export const CustomDatePicker = forwardRef<
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // --- Teclado ---
+
+  const closeCalendar = () => {
+    setIsOpen(false);
+    setViewMode('days');
+  };
+
+  const closeToField = () => {
+    closeCalendar();
+    keepClosedRef.current = true;
+    inputRef.current?.focus();
+    keepClosedRef.current = false;
+  };
+
+  // O calendário é montado no `body`, longe do campo na ordem do Tab; aqui ele
+  // entra logo depois do campo. Os eventos dele chegam ao contêiner porque o
+  // React os propaga pela árvore de componentes, e não pela do DOM.
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (!isOpen) return;
+
+    if (event.key === 'Escape') {
+      // Só o calendário fecha: nem o diálogo nem o painel em volta veem a tecla.
+      event.preventDefault();
+      event.stopPropagation();
+      closeToField();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const buttons = [
+      ...(calendarRef.current?.querySelectorAll('button') ?? []),
+    ];
+    // No campo o índice é -1: Tab leva ao primeiro botão, e Shift+Tab sai.
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0 && event.shiftKey) return;
+    const target = index + (event.shiftKey ? -1 : 1);
+
+    if (target >= buttons.length) {
+      // Sem `preventDefault`: com o foco no campo, o navegador (ou o diálogo)
+      // segue para o controle depois dele.
+      closeToField();
+      return;
+    }
+    event.preventDefault();
+    (buttons[target] ?? inputRef.current)?.focus();
+  };
+
+  const handleBlur = (event: React.FocusEvent) => {
+    const next = event.relatedTarget;
+    if (
+      next &&
+      !containerRef.current?.contains(next) &&
+      !calendarRef.current?.contains(next)
+    ) {
+      closeCalendar();
+    }
+  };
+
   // --- Lógica de Data ---
 
   const daysInMonth = (month: number, year: number) =>
@@ -145,7 +210,7 @@ export const CustomDatePicker = forwardRef<
 
     setInputValue(displayDate);
     triggerChange(isoDate);
-    setIsOpen(false);
+    closeToField();
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -209,8 +274,21 @@ export const CustomDatePicker = forwardRef<
   };
 
   const changeYear = (year: number) => {
+    // O botão do ano sai da tela; o foco que estava nele passa para o título.
+    if (calendarRef.current?.contains(document.activeElement)) {
+      titleRef.current?.focus();
+    }
     setViewDate(new Date(year, viewDate.getMonth(), 1));
     setViewMode('days');
+  };
+
+  const monthLabel = (offset = 0) => {
+    const date = new Date(
+      viewDate.getFullYear(),
+      viewDate.getMonth() + offset,
+      1,
+    );
+    return `${date.toLocaleString(i18n.language, { month: 'long' })} ${date.getFullYear()}`;
   };
 
   // --- Renderização do Calendário ---
@@ -309,12 +387,13 @@ export const CustomDatePicker = forwardRef<
         ref={calendarRef}
         style={style}
         className={`
-          w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-xl overflow-hidden transition-[opacity,transform] duration-150 ease-out
+          w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-xl overflow-hidden duration-150 ease-out
           ${direction === 'up' ? 'origin-bottom' : 'origin-top'}
+          ${popupVisibility(isOpen)}
           ${
             isOpen
-              ? 'opacity-100 scale-y-100 translate-y-0 pointer-events-auto'
-              : `opacity-0 scale-y-0 pointer-events-none ${direction === 'up' ? 'translate-y-2' : '-translate-y-2'}`
+              ? 'scale-y-100 translate-y-0'
+              : `scale-y-0 ${direction === 'up' ? 'translate-y-2' : '-translate-y-2'}`
           }
         `}
         onMouseDown={(e) => e.preventDefault()}
@@ -325,6 +404,7 @@ export const CustomDatePicker = forwardRef<
             <button
               type="button"
               onClick={() => changeMonth(-1)}
+              aria-label={monthLabel(-1)}
               className="row-hover p-1 rounded-full"
             >
               <ArrowLeftIcon className="w-4 h-4 text-gray-600 dark:text-gray-300" />
@@ -332,12 +412,13 @@ export const CustomDatePicker = forwardRef<
           )}
 
           <button
+            ref={titleRef}
             type="button"
             onClick={() => setViewMode(viewMode === 'days' ? 'years' : 'days')}
             className="flex items-center gap-1 text-sm font-bold text-gray-800 dark:text-white hover:text-lumi-primary"
           >
             {viewMode === 'days'
-              ? `${viewDate.toLocaleString(i18n.language, { month: 'long' })} ${viewDate.getFullYear()}`
+              ? monthLabel()
               : t('date.select_year')}
             <ArrowDropIcon
               className={`w-4 h-4 ${viewMode === 'years' ? 'rotate-180' : ''}`}
@@ -348,6 +429,7 @@ export const CustomDatePicker = forwardRef<
             <button
               type="button"
               onClick={() => changeMonth(1)}
+              aria-label={monthLabel(1)}
               className="row-hover p-1 rounded-full"
             >
               <ArrowRightIcon className="w-4 h-4 text-gray-600 dark:text-gray-300" />
@@ -392,7 +474,12 @@ export const CustomDatePicker = forwardRef<
       : 'text-gray-400';
 
   return (
-    <div className={`relative w-full ${className}`} ref={containerRef}>
+    <div
+      className={`relative w-full ${className}`}
+      ref={containerRef}
+      onKeyDown={handleKeyDown}
+      onBlur={handleBlur}
+    >
       {label && (
         <label htmlFor={props.id} className={labelStyles}>
           {label}
@@ -417,7 +504,9 @@ export const CustomDatePicker = forwardRef<
           placeholder={t('date.format_hint')}
           value={inputValue}
           onChange={handleInputChange}
-          onFocus={() => !props.disabled && setIsOpen(true)}
+          onFocus={() =>
+            !props.disabled && !keepClosedRef.current && setIsOpen(true)
+          }
           autoComplete="off"
           maxLength={10}
           {...props}
@@ -425,6 +514,9 @@ export const CustomDatePicker = forwardRef<
 
         <div
           className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 ${props.disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+          // Sem isto o foco iria para o diálogo em volta, o que fecha o
+          // calendário, e o clique logo depois o abriria de novo.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             if (props.disabled) return;
             inputRef.current?.focus();

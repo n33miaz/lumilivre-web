@@ -43,7 +43,8 @@ export function ImageUploader({
 
       {!readOnly && (
         <>
-          <label className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+          {/* O anel é interno porque a moldura corta o que passa da borda. */}
+          <label className="absolute inset-0 rounded-lg bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 has-[:focus-visible]:opacity-100 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-lumi-primary cursor-pointer transition-opacity">
             <UploadIcon className="h-8 w-8 invert mb-1" />
             <span className="text-white text-xs font-bold">
               {t('image.change')}
@@ -52,7 +53,7 @@ export function ImageUploader({
               type="file"
               accept="image/*"
               onChange={handleFileChange}
-              className="hidden"
+              className="sr-only"
             />
           </label>
         </>
