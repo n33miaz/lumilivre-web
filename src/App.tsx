@@ -12,6 +12,7 @@ import { RoleProtectedRoute } from './components/RoleProtectedRoute';
 import { FeatureGate } from './components/FeatureGate';
 import { MainLayout } from './layouts/MainLayout';
 import { LoadingIcon } from './components/ui/LoadingIcon';
+import { getRolesWith } from './utils/roleCapabilities';
 
 // Rotas Publicas
 import { LandingPage } from './pages/Landing';
@@ -86,7 +87,7 @@ function App() {
         <Route
           path="dashboard"
           element={
-            <RoleProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTECARIO']}>
+            <RoleProtectedRoute allowedRoles={getRolesWith('canViewDashboard')}>
               <DashboardPage />
             </RoleProtectedRoute>
           }
@@ -104,7 +105,7 @@ function App() {
         <Route
           path="books"
           element={
-            <RoleProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTECARIO']}>
+            <RoleProtectedRoute allowedRoles={getRolesWith('canManageBooks')}>
               <LivrosPage />
             </RoleProtectedRoute>
           }
@@ -112,7 +113,7 @@ function App() {
         <Route
           path="readers"
           element={
-            <RoleProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTECARIO']}>
+            <RoleProtectedRoute allowedRoles={getRolesWith('canManageReaders')}>
               <LeitoresPage />
             </RoleProtectedRoute>
           }
@@ -120,7 +121,7 @@ function App() {
         <Route
           path="loans"
           element={
-            <RoleProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTECARIO']}>
+            <RoleProtectedRoute allowedRoles={getRolesWith('canManageLoans')}>
               <EmprestimosPage />
             </RoleProtectedRoute>
           }
@@ -128,7 +129,9 @@ function App() {
         <Route
           path="contents"
           element={
-            <RoleProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTECARIO']}>
+            <RoleProtectedRoute
+              allowedRoles={getRolesWith('canManageContents')}
+            >
               <FeatureGate feature="contents">
                 <ConteudosPage />
               </FeatureGate>
@@ -138,7 +141,7 @@ function App() {
         <Route
           path="reports"
           element={
-            <RoleProtectedRoute allowedRoles={['ADMIN', 'BIBLIOTECARIO']}>
+            <RoleProtectedRoute allowedRoles={getRolesWith('canViewReports')}>
               <RelatoriosPage />
             </RoleProtectedRoute>
           }

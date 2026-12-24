@@ -25,6 +25,8 @@ import Medal1Icon from '../../assets/icons/medal1.svg?react';
 import Medal2Icon from '../../assets/icons/medal2.svg?react';
 import Medal3Icon from '../../assets/icons/medal3.svg?react';
 
+import { useAuth } from '../../contexts/AuthContext';
+import { hasCapability } from '../../utils/roleCapabilities';
 import { useRanking } from '../../hooks/queries/useLoanQueries';
 import {
   useCursos,
@@ -184,8 +186,46 @@ function PodiumItem({ leitor, position }: PodiumProps) {
   );
 }
 
+/** Estatísticas da equipe: montar este cartão é o que dispara as consultas. */
+function DistributionCard() {
+  const { t } = useTranslation('ranking');
+  const { data: statsData, isLoading } = useEstatisticasGrafico();
+
+  if (isLoading) return <LoadingIcon />;
+
+  return (
+    <div className="rounded-2xl bg-white dark:bg-dark-card border border-gray-200/70 dark:border-white/5 p-6">
+      <div className="flex items-center gap-2 mb-6">
+        <span className="w-1 h-5 rounded bg-lumi-primary" />
+        <h3 className="font-display font-bold text-lg text-gray-900 dark:text-white">
+          {t('section.distribution')}
+        </h3>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <PieChartCard
+          title={t('pie.by_course')}
+          data={statsData?.curso ?? []}
+          emptyMessage={t('pie.empty.course')}
+        />
+        <PieChartCard
+          title={t('pie.by_module')}
+          data={statsData?.modulo ?? []}
+          emptyMessage={t('pie.empty.module')}
+        />
+        <PieChartCard
+          title={t('pie.by_shift')}
+          data={statsData?.turno ?? []}
+          emptyMessage={t('pie.empty.shift')}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function ClassificacaoPage() {
   const { t } = useTranslation('ranking');
+  const { user } = useAuth();
+  const canViewStats = hasCapability(user?.role, 'canViewReports');
   const [filtroCurso, setFiltroCurso] = useState<string>('');
   const [filtroModulo, setFiltroModulo] = useState<string>('');
   const [filtroTurno, setFiltroTurno] = useState<string>('');
@@ -205,13 +245,6 @@ export function ClassificacaoPage() {
   const { data: cursosList = [], isLoading: isLoadingCursos } = useCursos();
   const { data: modulosList = [], isLoading: isLoadingModulos } = useModulos();
   const { data: turnosList = [], isLoading: isLoadingTurnos } = useTurnos();
-
-  const { data: statsData, isLoading: isLoadingStats } =
-    useEstatisticasGrafico();
-
-  const pieDataCurso = statsData?.curso || [];
-  const pieDataModulo = statsData?.modulo || [];
-  const pieDataTurno = statsData?.turno || [];
 
   useEffect(() => {
     const calculateLimit = () => {
@@ -268,7 +301,6 @@ export function ClassificacaoPage() {
   const isLoading =
     isLoadingPodium ||
     isLoadingChart ||
-    isLoadingStats ||
     isLoadingCursos ||
     isLoadingModulos ||
     isLoadingTurnos;
@@ -296,7 +328,11 @@ export function ClassificacaoPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1.4fr] gap-4">
+      <div
+        className={`grid grid-cols-1 gap-4 ${
+          canViewStats ? 'lg:grid-cols-[1.1fr_1.4fr]' : ''
+        }`}
+      >
         <div className="rounded-2xl bg-white dark:bg-dark-card border border-gray-200/70 dark:border-white/5 p-6">
           <div className="flex items-center gap-2 mb-6">
             <span className="w-1 h-5 rounded bg-lumi-primary" />
@@ -311,31 +347,7 @@ export function ClassificacaoPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-dark-card border border-gray-200/70 dark:border-white/5 p-6">
-          <div className="flex items-center gap-2 mb-6">
-            <span className="w-1 h-5 rounded bg-lumi-primary" />
-            <h3 className="font-display font-bold text-lg text-gray-900 dark:text-white">
-              {t('section.distribution')}
-            </h3>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <PieChartCard
-              title={t('pie.by_course')}
-              data={pieDataCurso}
-              emptyMessage={t('pie.empty.course')}
-            />
-            <PieChartCard
-              title={t('pie.by_module')}
-              data={pieDataModulo}
-              emptyMessage={t('pie.empty.module')}
-            />
-            <PieChartCard
-              title={t('pie.by_shift')}
-              data={pieDataTurno}
-              emptyMessage={t('pie.empty.shift')}
-            />
-          </div>
-        </div>
+        {canViewStats && <DistributionCard />}
       </div>
 
       <div className="rounded-2xl bg-white dark:bg-dark-card border border-gray-200/70 dark:border-white/5 p-6">
