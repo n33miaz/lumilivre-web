@@ -12,11 +12,19 @@
  * dentro da mesma sessão (troca de rota, voltar/avançar) sem re-resolver.
  */
 
+import { isRecord, readStoredJson } from './storedJson';
+
 const RESOLVED_KEY = 'lumi.coverResolution';
 const BUST_KEY = 'lumi.coverBust';
 
 type ResolvedMap = Record<string, string>;
 type BustMap = Record<string, number>;
+
+const isResolvedMap = (value: unknown): value is ResolvedMap =>
+  isRecord(value) && Object.values(value).every((v) => typeof v === 'string');
+
+const isBustMap = (value: unknown): value is BustMap =>
+  isRecord(value) && Object.values(value).every((v) => typeof v === 'number');
 
 // Espelho em memória do sessionStorage: leitura síncrona e barata durante o
 // render, gravação preguiçosa de volta ao storage.
@@ -24,24 +32,17 @@ let resolvedMem: ResolvedMap | null = null;
 let bustMem: BustMap | null = null;
 
 function loadResolved(): ResolvedMap {
-  if (resolvedMem) return resolvedMem;
-  try {
-    const raw = sessionStorage.getItem(RESOLVED_KEY);
-    resolvedMem = raw ? (JSON.parse(raw) as ResolvedMap) : {};
-  } catch {
-    resolvedMem = {};
-  }
+  resolvedMem ??= readStoredJson(
+    sessionStorage,
+    RESOLVED_KEY,
+    isResolvedMap,
+    {},
+  );
   return resolvedMem;
 }
 
 function loadBust(): BustMap {
-  if (bustMem) return bustMem;
-  try {
-    const raw = sessionStorage.getItem(BUST_KEY);
-    bustMem = raw ? (JSON.parse(raw) as BustMap) : {};
-  } catch {
-    bustMem = {};
-  }
+  bustMem ??= readStoredJson(sessionStorage, BUST_KEY, isBustMap, {});
   return bustMem;
 }
 
