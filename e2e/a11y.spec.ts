@@ -103,8 +103,8 @@ async function mockProtectedApis(page: Page) {
   );
 }
 
-async function expectNoCriticalA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).analyze();
+async function expectNoCriticalA11yViolations(page: Page, selector = 'html') {
+  const results = await new AxeBuilder({ page }).include(selector).analyze();
   const criticalViolations = results.violations.filter(
     (violation) => violation.impact === 'critical',
   );
@@ -143,4 +143,58 @@ test.describe('Acessibilidade critica', () => {
       await expectNoCriticalA11yViolations(page);
     });
   }
+
+  test('janela de cadastro funciona so com o teclado', async ({ page }) => {
+    await injectAuthUser(page);
+    await mockProtectedApis(page);
+    await page.goto('/admin/readers');
+
+    const opener = page.getByRole('button', { name: 'Novo leitor' });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByRole('dialog', {
+      name: 'Cadastrar Novo Leitor',
+    });
+    await expect(dialog).toBeFocused();
+    await expectNoCriticalA11yViolations(page, '[role="dialog"]');
+
+    // Uma volta completa em cada sentido: o foco nunca sai da janela.
+    const focusIsInside = () =>
+      dialog.evaluate((node) => node.contains(document.activeElement));
+    const closeButton = dialog.getByRole('button', { name: 'Fechar modal' });
+
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await closeButton.focus();
+      let steps = 0;
+      do {
+        await page.keyboard.press(key);
+        expect(await focusIsInside()).toBe(true);
+        steps += 1;
+      } while (
+        steps < 60 &&
+        !(await closeButton.evaluate((node) => node === document.activeElement))
+      );
+      await expect(closeButton).toBeFocused();
+      expect(steps).toBeGreaterThan(5);
+    }
+
+    // Com uma lista aberta, o primeiro Escape fecha a lista; o segundo, a janela.
+    const select = dialog.locator('[aria-haspopup="listbox"]:enabled').first();
+    await select.focus();
+    await page.keyboard.press('Enter');
+    await expect(select).toHaveAttribute('aria-expanded', 'true');
+    // A busca da lista recebe o foco um quadro depois de abrir.
+    await expect(page.locator('input:focus')).toHaveAttribute(
+      'placeholder',
+      'Buscar',
+    );
+    await page.keyboard.press('Escape');
+    await expect(select).toHaveAttribute('aria-expanded', 'false');
+    await expect(dialog).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
 });

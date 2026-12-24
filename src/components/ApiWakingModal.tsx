@@ -1,16 +1,13 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useApiHealth } from '../contexts/ApiHealthContext';
+import { useDialogKeyboard } from '../hooks/useDialogKeyboard';
 import { usePresence } from '../hooks/usePresence';
 import { formatElapsed } from './apiHealthFormat';
 
 import CloseIcon from '../assets/icons/close-sm.svg?react';
-
-/** Tudo que recebe foco dentro do diálogo, na ordem em que aparece no DOM. */
-const FOCUSABLE =
-  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface ApiWakingDialogProps {
   open: boolean;
@@ -41,69 +38,24 @@ export function ApiWakingDialog({
 }: ApiWakingDialogProps) {
   const { t } = useTranslation('common');
   const { shouldRender, isClosing } = usePresence(open, 200);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  // `shouldRender` entra na conta porque o nó só existe no render seguinte ao
+  // `open`: sem ele, o foco cairia num ref ainda nulo e o teclado continuaria na
+  // página atrás do overlay.
+  const active = open && shouldRender;
+  const dialogRef = useDialogKeyboard<HTMLDivElement>(active, onClose);
   const titleId = useId();
   const bodyId = useId();
 
-  // O foco entra no diálogo e volta de onde saiu ao fechar. `shouldRender` está
-  // nas dependências porque o nó só existe no render seguinte ao `open`: sem
-  // ele, o `focus()` cairia num ref ainda nulo e o teclado continuaria na
-  // página atrás do overlay.
   useEffect(() => {
-    if (!open || !shouldRender) return;
-
-    returnFocusRef.current = document.activeElement as HTMLElement | null;
-    // Foco no próprio diálogo, e não no primeiro botão: assim o leitor de tela
-    // anuncia título e explicação antes de oferecer uma ação — que é o motivo
-    // de um alertdialog existir.
-    dialogRef.current?.focus();
+    if (!active) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      returnFocusRef.current?.focus?.();
     };
-  }, [open, shouldRender]);
-
-  // Esc fecha e Tab circula dentro do diálogo. Na fase de captura porque o
-  // overlay cobre a tela inteira: sem isso um Esc atravessaria para o modal de
-  // formulário que ficou aberto por baixo.
-  useEffect(() => {
-    if (!open) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-
-      const focusables = dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
-      if (!focusables || focusables.length === 0) {
-        event.preventDefault();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey && (active === first || active === dialogRef.current)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [open, onClose]);
+  }, [active]);
 
   if (!shouldRender) return null;
 
