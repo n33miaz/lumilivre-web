@@ -124,10 +124,10 @@ export function ModalLoanDetails({
     livroNome: emprestimoAtual.livroNome,
     exemplar_tombo: emprestimoAtual.exemplarTombo,
     data_emprestimo: emprestimoAtual.dataEmprestimo
-      ? new Date(emprestimoAtual.dataEmprestimo).toISOString().split('T')[0]
+      ? emprestimoAtual.dataEmprestimo.split('T')[0]
       : '',
     data_devolucao: emprestimoAtual.dataDevolucao
-      ? new Date(emprestimoAtual.dataDevolucao).toISOString().split('T')[0]
+      ? emprestimoAtual.dataDevolucao.split('T')[0]
       : '',
   } : undefined;
 

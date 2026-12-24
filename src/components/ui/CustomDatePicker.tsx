@@ -15,6 +15,8 @@ import ArrowLeftIcon from '../../assets/icons/arrow-left.svg?react';
 import ArrowRightIcon from '../../assets/icons/arrow-right.svg?react';
 import ArrowDropIcon from '../../assets/icons/arrow-drop.svg?react';
 
+import { toIsoDate } from '../../utils/formatters';
+
 interface CustomDatePickerProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
   label?: string;
@@ -140,7 +142,7 @@ export const CustomDatePicker = forwardRef<
 
   const handleDateClick = (day: number) => {
     const newDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), day);
-    const isoDate = newDate.toISOString().split('T')[0];
+    const isoDate = toIsoDate(newDate);
     const displayDate = formatInputDate(newDate);
 
     setInputValue(displayDate);

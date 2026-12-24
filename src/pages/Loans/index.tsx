@@ -22,7 +22,11 @@ import {
   useEmprestimoStatusSummary,
 } from '../../hooks/queries/useLoanQueries';
 import { type EmprestimoListagemDTO } from '../../services/loanService';
-import { formatarNome } from '../../utils/formatters';
+import {
+  formatarNome,
+  fromIsoDate,
+  toIsoDate,
+} from '../../utils/formatters';
 import { useTablePageSize } from '../../hooks/useTablePageSize';
 
 type StatusEmprestimoDisplay =
@@ -241,7 +245,7 @@ export function EmprestimosPage() {
   const filtersForHook = useMemo(() => {
     const filtrosParaApi: Record<string, unknown> = { ...activeFilters };
     if (filtrosParaApi.statusEmprestimo === 'VENCE_HOJE') {
-      const hoje = new Date().toISOString().split('T')[0];
+      const hoje = toIsoDate(new Date());
       filtrosParaApi.dataDevolucao = hoje;
       filtrosParaApi.dataDevolucaoInicio = hoje;
       delete filtrosParaApi.statusEmprestimo;
@@ -272,12 +276,15 @@ export function EmprestimosPage() {
 
     return pageData.content.map(
       (item: EmprestimoListagemDTO, index: number) => {
-        const dataDevolucaoObj = new Date(item.dataDevolucao);
-        dataDevolucaoObj.setHours(0, 0, 0, 0);
+        // O prazo é um dia do calendário, o mesmo que a linha mostra.
+        const dataDevolucaoObj = fromIsoDate(item.dataDevolucao.split('T')[0]);
 
         let devolvidoComAtraso = false;
         if (item.dataRetorno) {
-          const dataRetornoObj = new Date(item.dataRetorno);
+          // Com hora é um instante; sem hora, um dia do calendário.
+          const dataRetornoObj = item.dataRetorno.includes('T')
+            ? new Date(item.dataRetorno)
+            : fromIsoDate(item.dataRetorno);
           dataRetornoObj.setHours(0, 0, 0, 0);
           devolvidoComAtraso =
             dataRetornoObj.getTime() > dataDevolucaoObj.getTime();

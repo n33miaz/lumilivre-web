@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { formatarNome } from '../../utils/formatters';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { formatarNome, fromIsoDate, toIsoDate } from '../../utils/formatters';
 
 describe('formatarNome', () => {
   it('deve formatar um nome simples corretamente', () => {
@@ -35,3 +35,27 @@ describe('formatarNome', () => {
     expect(resultado).toBe('Pedro dos Reis');
   });
 });
+
+describe.each(['America/Sao_Paulo', 'Asia/Tokyo'])(
+  'toIsoDate and fromIsoDate in %s',
+  (zone) => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('keep the local day from the first to the last minute', () => {
+      vi.stubEnv('TZ', zone);
+      expect(toIsoDate(new Date(2026, 2, 5, 0, 0))).toBe('2026-03-05');
+      expect(toIsoDate(new Date(2026, 2, 5, 23, 59))).toBe('2026-03-05');
+    });
+
+    it.each(['2026-02-28', '2028-02-29', '2026-04-30', '2026-12-31'])(
+      'read %s as local midnight and write it back',
+      (iso) => {
+        vi.stubEnv('TZ', zone);
+        const date = fromIsoDate(iso);
+        expect(date.getHours()).toBe(0);
+        expect(date.getDate()).toBe(Number(iso.slice(8)));
+        expect(toIsoDate(date)).toBe(iso);
+      },
+    );
+  },
+);

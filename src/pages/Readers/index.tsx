@@ -8,7 +8,7 @@ import { TableFooter } from '../../components/ui/TableFooter';
 import { ReaderModalNew } from '../../features/readers/ReaderModalNew';
 import { ReaderFilter } from '../../features/readers/ReaderFilter';
 import { ModalReaderDetails } from '../../features/readers/ReaderModalDetails';
-import { formatarNome } from '../../utils/formatters';
+import { formatarNome, fromIsoDate } from '../../utils/formatters';
 import { useTablePageSize } from '../../hooks/useTablePageSize';
 import {
   useLeitores,
@@ -26,7 +26,7 @@ type StatusPenalidade =
   | 'banimento';
 
 type LeitorDisplay = ListaLeitor & {
-  nascimentoDate: Date;
+  nascimentoDate: Date | null;
   penalidadeStatus: StatusPenalidade;
 };
 
@@ -235,7 +235,9 @@ export function LeitoresPage() {
 
     return pageData.content.map((dto) => ({
       ...dto,
-      nascimentoDate: new Date(dto.dataNascimento),
+      nascimentoDate: dto.dataNascimento
+        ? fromIsoDate(dto.dataNascimento)
+        : null,
       penalidadeStatus: toStatusPenalidade(dto.penalidade),
     }));
   }, [pageData]);
@@ -569,7 +571,8 @@ export function LeitoresPage() {
                           : leitor.readerCategory || '—'}
                       </td>
                       <td className="px-5 py-3 text-center text-gray-600 dark:text-gray-300 text-sm">
-                        {leitor.nascimentoDate.toLocaleDateString(i18n.language)}
+                        {leitor.nascimentoDate?.toLocaleDateString(i18n.language) ??
+                          '—'}
                       </td>
                       <td className="px-5 py-3 text-center">
                         <button
