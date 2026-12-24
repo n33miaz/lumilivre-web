@@ -1,5 +1,10 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { formatarNome, fromIsoDate, toIsoDate } from '../../utils/formatters';
+import {
+  formatarNome,
+  fromIsoDate,
+  toIsoDate,
+  toLocalDay,
+} from '../../utils/formatters';
 
 describe('formatarNome', () => {
   it('deve formatar um nome simples corretamente', () => {
@@ -59,3 +64,22 @@ describe.each(['America/Sao_Paulo', 'Asia/Tokyo'])(
     );
   },
 );
+
+describe('toLocalDay', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ['America/Sao_Paulo', '2026-03-25T01:00:00Z', '2026-03-24'],
+    ['America/Sao_Paulo', '2026-03-25T12:00:00-03:00', '2026-03-25'],
+    ['America/Sao_Paulo', '2026-03-25', '2026-03-25'],
+    ['Asia/Tokyo', '2026-03-24T16:00:00Z', '2026-03-25'],
+    ['Asia/Tokyo', '2026-03-25', '2026-03-25'],
+  ])('in %s, reads %s as %s', (zone, value, day) => {
+    vi.stubEnv('TZ', zone);
+    expect(toLocalDay(value)).toBe(day);
+  });
+
+  it.each(['', null, undefined])('keeps %j empty', (value) => {
+    expect(toLocalDay(value)).toBe('');
+  });
+});

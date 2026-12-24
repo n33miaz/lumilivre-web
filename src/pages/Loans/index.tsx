@@ -26,6 +26,7 @@ import {
   formatarNome,
   fromIsoDate,
   toIsoDate,
+  toLocalDay,
 } from '../../utils/formatters';
 import { useTablePageSize } from '../../hooks/useTablePageSize';
 
@@ -55,11 +56,9 @@ interface EmprestimoDisplay {
   rawDataDevolucao: string;
 }
 
-const formatarDataIso = (dataIso: string): string => {
-  if (!dataIso) return '-';
-  const [dataPart] = dataIso.split('T');
-  if (!dataPart) return '-';
-  const [ano, mes, dia] = dataPart.split('-');
+const formatarDia = (diaIso: string): string => {
+  if (!diaIso) return '-';
+  const [ano, mes, dia] = diaIso.split('-');
   return `${dia}/${mes}/${ano}`;
 };
 
@@ -242,16 +241,18 @@ export function EmprestimosPage() {
     return `${backendKey},${sortConfig.direction}`;
   }, [sortConfig]);
 
+  // Fora dos memos: depois da meia-noite, o próximo render já usa o novo dia.
+  const hoje = toIsoDate(new Date());
+
   const filtersForHook = useMemo(() => {
     const filtrosParaApi: Record<string, unknown> = { ...activeFilters };
     if (filtrosParaApi.statusEmprestimo === 'VENCE_HOJE') {
-      const hoje = toIsoDate(new Date());
       filtrosParaApi.dataDevolucao = hoje;
       filtrosParaApi.dataDevolucaoInicio = hoje;
       delete filtrosParaApi.statusEmprestimo;
     }
     return cleanFilters(filtrosParaApi);
-  }, [activeFilters]);
+  }, [activeFilters, hoje]);
 
   const {
     data: pageData,
@@ -271,31 +272,27 @@ export function EmprestimosPage() {
 
   const emprestimos = useMemo<EmprestimoDisplay[]>(() => {
     if (!pageData?.content) return [];
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
+    const inicioDeHoje = fromIsoDate(hoje).getTime();
 
     return pageData.content.map(
       (item: EmprestimoListagemDTO, index: number) => {
-        // O prazo é um dia do calendário, o mesmo que a linha mostra.
-        const dataDevolucaoObj = fromIsoDate(item.dataDevolucao.split('T')[0]);
+        const diaEmprestimo = toLocalDay(item.dataEmprestimo);
+        const diaDevolucao = toLocalDay(item.dataDevolucao);
+        const diaRetorno = toLocalDay(item.dataRetorno);
 
-        // Com hora é um instante; sem hora, um dia do calendário.
-        const diaRetorno = item.dataRetorno?.includes('T')
-          ? toIsoDate(new Date(item.dataRetorno))
-          : item.dataRetorno;
+        const prazo = fromIsoDate(diaDevolucao).getTime();
         const devolvidoComAtraso =
-          !!diaRetorno &&
-          fromIsoDate(diaRetorno).getTime() > dataDevolucaoObj.getTime();
+          !!diaRetorno && fromIsoDate(diaRetorno).getTime() > prazo;
 
         let status: StatusEmprestimoDisplay;
         if (item.statusEmprestimo === 'CONCLUIDO') {
           status = 'concluido';
         } else if (
           item.statusEmprestimo === 'ATRASADO' ||
-          dataDevolucaoObj.getTime() < hoje.getTime()
+          prazo < inicioDeHoje
         ) {
           status = 'atrasado';
-        } else if (dataDevolucaoObj.getTime() === hoje.getTime()) {
+        } else if (prazo === inicioDeHoje) {
           status = 'vence-hoje';
         } else {
           status = 'ativo';
@@ -311,20 +308,16 @@ export function EmprestimosPage() {
           leitor: item.nomeLeitor,
           matriculaLeitor: item.matriculaLeitor,
           curso: item.curso || '-',
-          emprestimo: formatarDataIso(item.dataEmprestimo),
-          devolucao: formatarDataIso(item.dataDevolucao),
-          devolvido: formatarDataIso(diaRetorno),
+          emprestimo: formatarDia(diaEmprestimo),
+          devolucao: formatarDia(diaDevolucao),
+          devolvido: formatarDia(diaRetorno),
           devolvidoComAtraso,
-          rawDataEmprestimo: item.dataEmprestimo
-            ? item.dataEmprestimo.split('T')[0]
-            : '',
-          rawDataDevolucao: item.dataDevolucao
-            ? item.dataDevolucao.split('T')[0]
-            : '',
+          rawDataEmprestimo: diaEmprestimo,
+          rawDataDevolucao: diaDevolucao,
         };
       },
     );
-  }, [pageData]);
+  }, [pageData, hoje]);
 
   const statusPill = (status: StatusEmprestimoDisplay) => {
     switch (status) {

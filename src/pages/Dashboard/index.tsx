@@ -26,7 +26,7 @@ import { TableFooter } from '../../components/ui/TableFooter';
 import { Modal } from '../../components/ui/Modal';
 import { ModalLoanDetails } from '../../features/loans/LoanModalDetails';
 import { LoanModalRequest } from '../../features/loans/LoanModalRequest';
-import { formatarNome } from '../../utils/formatters';
+import { formatarNome, toIsoDate } from '../../utils/formatters';
 import {
   useTablePageSize,
   type PageSizeChoice,
@@ -502,7 +502,7 @@ export function DashboardPage() {
         });
         return;
       }
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = toIsoDate(new Date());
       const filename = `lumilivre-dashboard-${stamp}.${format}`;
       if (format === 'xlsx') {
         await exportDashboardXlsx(report, filename);

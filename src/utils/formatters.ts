@@ -24,6 +24,15 @@ export function toIsoDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Dia local de um valor da API. Com `T` é um instante e vira o dia local; sem
+ * `T` já é um dia do calendário e fica como está; vazio continua vazio.
+ */
+export function toLocalDay(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.includes('T') ? toIsoDate(new Date(value)) : value;
+}
+
 /** Meia-noite local de `yyyy-mm-dd`. `new Date(iso)` leria meia-noite em UTC. */
 export function fromIsoDate(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number);

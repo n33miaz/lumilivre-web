@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { useEmprestimos } from '../../../hooks/queries/useLoanQueries';
+import { ModalLoanDetails } from '../../../features/loans/LoanModalDetails';
 import { EmprestimosPage } from '../../../pages/Loans';
 
 vi.mock('../../../hooks/queries/useLoanQueries', () => ({
@@ -11,13 +12,17 @@ vi.mock('../../../hooks/queries/useLoanQueries', () => ({
   useEmprestimoStatusSummary: () => ({ data: undefined }),
 }));
 vi.mock('../../../features/loans/LoanModalDetails', () => ({
-  ModalLoanDetails: () => null,
+  ModalLoanDetails: vi.fn(() => null),
 }));
 vi.mock('../../../features/loans/LoanModalNew', () => ({
   LoanModalNew: () => null,
 }));
 
-const renderPage = (loan: { dataDevolucao: string; dataRetorno?: string }) => {
+const renderPage = (loan: {
+  dataDevolucao: string;
+  dataEmprestimo?: string;
+  dataRetorno?: string;
+}) => {
   vi.mocked(useEmprestimos).mockReturnValue({
     data: {
       content: [
@@ -90,7 +95,13 @@ describe('EmprestimosPage', () => {
   it.each([
     ['America/Sao_Paulo', '2026-03-10T22:00:00-03:00', '2026-03-10'],
     ['Asia/Tokyo', '2026-03-10T22:00:00+09:00', '2026-03-10'],
-    ['Asia/Tokyo', '2026-03-10T22:00:00+09:00', '2026-03-10T12:00:00-03:00'],
+    [
+      'America/Sao_Paulo',
+      '2026-03-10T22:00:00-03:00',
+      '2026-03-10T12:00:00-03:00',
+    ],
+    ['America/Sao_Paulo', '2026-03-10T09:00:00-03:00', '2026-03-11T01:00:00Z'],
+    ['Asia/Tokyo', '2026-03-10T09:00:00+09:00', '2026-03-09T16:00:00Z'],
   ])('in %s at %s, a loan due on %s is due today', (zone, now, dueAt) => {
     vi.stubEnv('TZ', zone);
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
@@ -131,5 +142,63 @@ describe('EmprestimosPage', () => {
     expect(
       dueRow.queryByTitle('Devolvido após o prazo combinado') !== null,
     ).toBe(late);
+  });
+
+  it.each([
+    ['2026-03-25T01:00:00Z', '2026-03-25T13:00:00Z', true],
+    ['2026-03-25T01:00:00Z', '2026-03-25T02:00:00Z', false],
+    ['2026-03-25T12:00:00-03:00', '2026-03-25T13:00:00Z', false],
+  ])('a loan due at %s and returned at %s is late: %s', (due, at, late) => {
+    vi.stubEnv('TZ', 'America/Sao_Paulo');
+
+    const row = renderPage({ dataDevolucao: due, dataRetorno: at });
+
+    expect(row.queryByTitle('Devolvido após o prazo combinado') !== null).toBe(
+      late,
+    );
+  });
+
+  it.each([
+    ['2026-03-18T01:00:00Z', '2026-03-25T01:00:00Z', '17', '24'],
+    ['2026-03-17T12:00:00-03:00', '2026-03-24T12:00:00-03:00', '17', '24'],
+    ['2026-03-17', '2026-03-24', '17', '24'],
+  ])(
+    'a loan from %s to %s is shown and opened with days %s and %s',
+    (start, due, startDay, dueDay) => {
+      vi.stubEnv('TZ', 'America/Sao_Paulo');
+      const row = renderPage({ dataEmprestimo: start, dataDevolucao: due });
+
+      expect(row.getByText(`${startDay}/03/2026`)).toBeInTheDocument();
+      expect(row.getByText(`${dueDay}/03/2026`)).toBeInTheDocument();
+
+      fireEvent.click(row.getByRole('button', { name: 'DETALHES' }));
+
+      expect(
+        vi.mocked(ModalLoanDetails).mock.lastCall?.[0].emprestimo,
+      ).toMatchObject({
+        dataEmprestimo: `2026-03-${startDay}`,
+        dataDevolucao: `2026-03-${dueDay}`,
+      });
+    },
+  );
+
+  it('moves "due today" to the new day on the first render after midnight', () => {
+    vi.stubEnv('TZ', 'America/Sao_Paulo');
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-03-10T23:50:00-03:00'),
+    });
+    const row = renderPage({ dataDevolucao: '2026-03-10' });
+    fireEvent.click(screen.getByRole('button', { name: /^Vence hoje/ }));
+    expect(row.getByText('Vence Hoje')).toBeInTheDocument();
+
+    vi.setSystemTime(new Date('2026-03-11T00:05:00-03:00'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a' } });
+
+    expect(vi.mocked(useEmprestimos).mock.lastCall?.[4]).toEqual({
+      dataDevolucao: '2026-03-11',
+      dataDevolucaoInicio: '2026-03-11',
+    });
+    expect(row.getByText('Atrasado')).toBeInTheDocument();
   });
 });

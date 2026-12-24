@@ -46,6 +46,20 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.object.callee.property.name='toISOString']:matches([callee.property.name='split'][arguments.0.value='T'], [callee.property.name='slice'][arguments.0.value=0][arguments.1.value=10])",
+          message:
+            "toISOString() dá o dia em UTC. Use toIsoDate de 'src/utils/formatters' para o dia local.",
+        },
+      ],
+    },
+  },
+  {
     files: ['src/schemas/zod.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
