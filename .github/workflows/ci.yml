@@ -55,7 +55,8 @@ jobs:
           if-no-files-found: error
 
   e2e-tests:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 has no browsers for Ubuntu 26.04; use ubuntu-latest again once the locked version supports it.
+    runs-on: ubuntu-24.04
     needs: lint-and-unit-tests
 
     steps:
@@ -87,3 +88,29 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  ci-ok:
+    # Single check that sums up the workflow: green only when every job above
+    # succeeded. A new job in this file must also be listed in `needs`.
+    name: ci-ok
+    if: always()
+    needs: [secrets-scan, lint-and-unit-tests, e2e-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          if [ -z "$RESULTS" ]; then
+            echo "::error::no job result was received."
+            exit 1
+          fi
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::a required job ended in '$result'."
+              exit 1
+            fi
+          done
