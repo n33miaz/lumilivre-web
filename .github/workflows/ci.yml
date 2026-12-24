@@ -55,7 +55,8 @@ jobs:
           if-no-files-found: error
 
   e2e-tests:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 has no browsers for Ubuntu 26.04; use ubuntu-latest again once the locked version supports it.
+    runs-on: ubuntu-24.04
     needs: lint-and-unit-tests
 
     steps:
