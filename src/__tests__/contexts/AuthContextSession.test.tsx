@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { AxiosAdapter, AxiosError } from 'axios';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
 import { QueryErrorBridge } from '../../components/QueryErrorBridge';
@@ -77,6 +77,7 @@ describe('AuthContext session', () => {
 
   afterEach(() => {
     api.defaults.adapter = originalAdapter;
+    vi.restoreAllMocks();
   });
 
   it('keeps the session and shows one message on 403', async () => {
@@ -217,6 +218,114 @@ describe('AuthContext session', () => {
     expect(result.current.user).toBeNull();
     expect(result.current.isLoading).toBe(false);
     expect(localStorage.getItem('user')).not.toBeNull();
+  });
+
+  it.each([
+    ['null', 'null'],
+    ['a number', '42'],
+    ['a list', JSON.stringify([PROFILE])],
+    ['an object without the profile fields', '{"theme":"dark"}'],
+    ['text that is not JSON', 'undefined'],
+  ])('removes a shared entry that is %s without an error', (_, entry) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    localStorage.setItem('user', entry);
+
+    for (let load = 0; load < 2; load += 1) {
+      const tab = openTab();
+      expect(tab.result.current.user).toBeNull();
+      expect(tab.result.current.isLoading).toBe(false);
+      expect(localStorage.getItem('user')).toBeNull();
+      tab.unmount();
+    }
+
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('keeps a shared profile without token for its tab on every load', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    localStorage.setItem('user', JSON.stringify(PROFILE));
+
+    for (let load = 0; load < 2; load += 1) {
+      const tab = openTab();
+      expect(tab.result.current.user).toBeNull();
+      expect(localStorage.getItem('user')).toBe(JSON.stringify(PROFILE));
+      tab.unmount();
+    }
+
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  describe('end of the guided tour', () => {
+    const reader = {
+      ...PROFILE,
+      token: tokenFor(PROFILE.email),
+      guidedTourCompleted: false,
+    };
+    const admin = {
+      ...ADMIN,
+      token: tokenFor(ADMIN.email),
+      guidedTourCompleted: false,
+    };
+
+    const signIn = (account: typeof reader) => {
+      const tab = openTab();
+      act(() => tab.result.current.login(account));
+      return tab;
+    };
+
+    beforeEach(() => {
+      api.defaults.adapter = (config) =>
+        Promise.resolve({
+          data: null,
+          status: 204,
+          statusText: '',
+          headers: {},
+          config,
+        });
+    });
+
+    it('reaches another open tab of the account after a reload', () => {
+      signIn(reader).unmount();
+      const returnToFirst = leaveTab();
+
+      const second = signIn(reader);
+      act(() => second.result.current.completeTour());
+      expect(second.result.current.user?.guidedTourCompleted).toBe(true);
+      second.unmount();
+
+      returnToFirst();
+      expect(openTab().result.current.user).toEqual({
+        ...reader,
+        guidedTourCompleted: true,
+      });
+    });
+
+    it('still shows the tour to another account', () => {
+      const first = signIn(reader);
+      act(() => first.result.current.completeTour());
+      first.unmount();
+      leaveTab();
+
+      const other = signIn(admin);
+      expect(other.result.current.user?.guidedTourCompleted).toBe(false);
+      other.unmount();
+      expect(openTab().result.current.user?.guidedTourCompleted).toBe(false);
+    });
+
+    it('survives the sign-out and shares nothing but the mark', () => {
+      const tab = signIn(reader);
+      act(() => tab.result.current.completeTour());
+
+      act(() => tab.result.current.logout());
+
+      expect(Object.values({ ...localStorage })).toEqual(['true']);
+      const [key] = Object.keys({ ...localStorage });
+      expect(key).toContain(reader.id);
+      expect(key).not.toContain(reader.email);
+
+      act(() => tab.result.current.login(reader));
+      expect(tab.result.current.user?.guidedTourCompleted).toBe(true);
+    });
   });
 
   it.each([

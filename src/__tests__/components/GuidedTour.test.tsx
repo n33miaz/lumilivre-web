@@ -18,17 +18,26 @@ vi.mock('../../contexts/AuthContext', () => ({
   }),
 }));
 
-/** Walks the whole tour and returns the title of each step. */
-const walkTour = () => {
+/** Walks the whole tour and returns the text of each step by its title. */
+const readTour = () => {
   render(<GuidedTour />);
-  const titles: string[] = [];
+  const steps = new Map<string, string>();
   for (;;) {
-    titles.push(screen.getByRole('heading', { level: 3 }).textContent ?? '');
+    const title = screen.getByRole('heading', { level: 3 });
+    steps.set(
+      title.textContent ?? '',
+      title.nextElementSibling?.textContent ?? '',
+    );
     const next = screen.queryByRole('button', { name: 'Próximo' });
-    if (!next) return titles;
+    if (!next) return steps;
     fireEvent.click(next);
   }
 };
+
+const walkTour = () => [...readTour().keys()];
+
+const STAFF_PAGES = /Início|Livros|Leitores|Empréstimos|Conteúdos/;
+const ADMIN_SETTINGS = /tipo de biblioteca|versão do app|auditoria|usuários/;
 
 describe('GuidedTour', () => {
   beforeEach(() => {
@@ -52,4 +61,33 @@ describe('GuidedTour', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
     expect(auth.completeTour).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['ADMIN', 'LIBRARIAN'])('names the staff pages to %s', (role) => {
+    auth.role = role;
+    expect(readTour().get('Navegação')).toMatch(
+      /Início, Livros, Leitores, Empréstimos/,
+    );
+  });
+
+  it('does not name the staff pages to READER', () => {
+    auth.role = 'READER';
+    const text = readTour().get('Navegação');
+    expect(text).toMatch(/menu lateral/);
+    expect(text).not.toMatch(STAFF_PAGES);
+  });
+
+  it('presents the library settings to ADMIN', () => {
+    auth.role = 'ADMIN';
+    expect(readTour().get('Configurações')).toMatch(ADMIN_SETTINGS);
+  });
+
+  it.each(['LIBRARIAN', 'READER'])(
+    'presents only the personal settings to %s',
+    (role) => {
+      auth.role = role;
+      const text = readTour().get('Configurações');
+      expect(text).toMatch(/idioma, tema/);
+      expect(text).not.toMatch(ADMIN_SETTINGS);
+    },
+  );
 });
