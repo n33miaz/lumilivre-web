@@ -13,8 +13,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui",
-    "api:gen": "orval --config orval.config.ts"
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -57,7 +56,6 @@
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^16.0.0",
     "jsdom": "^28.1.0",
-    "orval": "^7.3.0",
     "playwright": "^1.52.0",
     "postcss": "^8.5.5",
     "prettier": "^3.6.2",
