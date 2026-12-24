@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from './ToastContext';
 import { queryClient } from '../services/queryClient';
 import { encerrarSessao } from '../services/authService';
+import { normalizeRole } from '../utils/roleCapabilities';
 
 interface User {
   id: string;
@@ -34,8 +35,10 @@ const splitUserForStorage = (userData: User) => {
   return profile;
 };
 
+// Perfil e token vivem juntos no sessionStorage: cada aba tem a sua sessão e
+// encerrar uma não mexe na outra.
 const persistUser = (userData: User) => {
-  localStorage.setItem(
+  sessionStorage.setItem(
     USER_STORAGE_KEY,
     JSON.stringify(splitUserForStorage(userData)),
   );
@@ -43,30 +46,77 @@ const persistUser = (userData: User) => {
 };
 
 const clearPersistedUser = () => {
-  localStorage.removeItem(USER_STORAGE_KEY);
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
+  sessionStorage.removeItem(USER_STORAGE_KEY);
   sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  // Resto de versões antigas: hoje ninguém lê o token daqui.
+  localStorage.removeItem(TOKEN_STORAGE_KEY);
+};
+
+const withKnownRole = (userData: User): User => ({
+  ...userData,
+  role: normalizeRole(userData.role) ?? userData.role,
+});
+
+/** E-mail da conta dona do token (`sub`); `undefined` se não der para ler. */
+const readTokenEmail = (token: string): string | undefined => {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
+    const { sub } = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof sub === 'string' ? sub : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const belongsTo = (token: string, profile: StoredUser): boolean => {
+  const tokenEmail = readTokenEmail(token);
+  return (
+    !tokenEmail || tokenEmail.toLowerCase() === profile.email?.toLowerCase()
+  );
+};
+
+/**
+ * Versões anteriores guardavam o perfil no localStorage, comum a todas as abas.
+ * A aba dona do token leva esse perfil para si e apaga a entrada antiga; as
+ * outras não tocam nela, porque ainda pode ser de alguém.
+ */
+const takeSharedUser = (tabToken: string | null): User | null => {
+  const sharedUser = localStorage.getItem(USER_STORAGE_KEY);
+  if (!sharedUser) return null;
+
+  let profile: StoredUser;
+  try {
+    profile = JSON.parse(sharedUser) as StoredUser;
+  } catch (error) {
+    localStorage.removeItem(USER_STORAGE_KEY);
+    throw error;
+  }
+
+  const token = tabToken ?? profile.token;
+  if (!token || !belongsTo(token, profile)) return null;
+
+  const userData = { ...profile, token };
+  persistUser(userData);
+  localStorage.removeItem(USER_STORAGE_KEY);
+  return userData;
 };
 
 const loadPersistedUser = (): User | null => {
-  const storedUser = localStorage.getItem(USER_STORAGE_KEY);
-  if (!storedUser) return null;
+  const token = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+  const tabUser = sessionStorage.getItem(USER_STORAGE_KEY);
 
-  const parsedUser = JSON.parse(storedUser) as StoredUser;
-  const token = sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? parsedUser.token;
+  const userData =
+    token && tabUser
+      ? { ...(JSON.parse(tabUser) as StoredUser), token }
+      : takeSharedUser(token);
 
-  if (!token) {
+  if (!userData) {
+    // Token sem perfil não é sessão: não pode seguir nas requisições.
     clearPersistedUser();
     return null;
   }
-
-  const userData = { ...parsedUser, token };
-
-  if (parsedUser.token) {
-    persistUser(userData);
-  }
-
-  return userData;
+  return withKnownRole(userData);
 };
 
 interface AuthContextType {
@@ -210,19 +260,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const requestUrl: string | undefined = error.config?.url;
         const onAuthRoute = isAuthEndpoint(requestUrl);
         const status = error.response?.status;
-        // O gate de primeira senha responde 403 com este código enquanto a
-        // senha inicial não for trocada. É "abra o modal de senha", não
-        // "sessão inválida" — deslogar aqui trancaria o usuário para fora do
-        // único lugar onde ele consegue resolver.
-        const isPasswordGate =
-          error.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED';
 
-        if (
-          (status === 401 || status === 403) &&
-          user &&
-          !onAuthRoute &&
-          !isPasswordGate
-        ) {
+        // Só 401 encerra a sessão: é o que a API responde para token ausente ou
+        // vencido. 403 é "logado, mas sem permissão" (ou o gate de primeira
+        // senha) — a pessoa fica onde está e quem fez a chamada mostra o erro
+        // (o QueryErrorBridge nas consultas, o onError nas mutações).
+        if (status === 401 && user && !onAuthRoute) {
           console.warn('Sessão expirada ou inválida. Realizando logout...');
 
           addToast({
@@ -246,9 +289,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, clearSession, addToast, t]);
 
   const login = (userData: User) => {
-    setUser(userData);
-    persistUser(userData);
-    api.defaults.headers.common['Authorization'] = `Bearer ${userData.token}`;
+    const signedInUser = withKnownRole(userData);
+    setUser(signedInUser);
+    persistUser(signedInUser);
+    api.defaults.headers.common['Authorization'] =
+      `Bearer ${signedInUser.token}`;
   };
 
   const logoutWithAnimation = () => {

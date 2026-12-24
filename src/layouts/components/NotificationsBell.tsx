@@ -6,9 +6,18 @@ import { AlertTriangle, Bell, Inbox } from 'lucide-react';
 
 import { getDashboardGerencialStats } from '../../services/dashboardService';
 import { buscarSolicitacoesPendentes } from '../../services/loanRequestService';
+import { useAuth } from '../../contexts/AuthContext';
 import { usePresence } from '../../hooks/usePresence';
+import { hasCapability } from '../../utils/roleCapabilities';
 
+/** Atrasos e solicitações são dados da equipe: sem a capacidade, não há sino. */
 export function NotificationsBell() {
+  const { user } = useAuth();
+  if (!hasCapability(user?.role, 'canViewDashboard')) return null;
+  return <StaffNotificationsBell />;
+}
+
+function StaffNotificationsBell() {
   const { t } = useTranslation('nav');
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);

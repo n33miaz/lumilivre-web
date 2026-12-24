@@ -270,7 +270,7 @@ na tela. As fontes Noto para CJK e devanágari são carregadas como fallback no
 ## Qualidade
 
 - **Guardas por papel** — `RoleProtectedRoute` e `roleCapabilities` filtram rotas
-  e itens de menu conforme o perfil (ADMIN, BIBLIOTECARIO, LEITOR).
+  e itens de menu conforme o perfil (`ADMIN`, `LIBRARIAN`, `READER`).
 - **Tratamento unificado de erro** — `ErrorBoundary`, `QueryErrorBridge` e
   `queryErrorHandler` categorizam falhas em validação, autorização, rede e
   inesperado; erro de rede não desloga o usuário.
