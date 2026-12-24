@@ -1,3 +1,5 @@
+import { readStoredJson } from '../../utils/storedJson';
+
 /**
  * Acervo de dicas do painel esquerdo do login.
  *
@@ -107,18 +109,14 @@ function resolveStorage(storage?: Storage): Storage | undefined {
 export function readLastShownTips(storage?: Storage): string[] {
   const store = resolveStorage(storage);
   if (!store) return [];
-  try {
-    const raw = store.getItem(LOGIN_TIPS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === 'string')
-      : [];
-  } catch {
-    // Modo privado, cota cheia ou valor corrompido: sem histórico é sempre
-    // melhor que uma tela de login quebrada.
-    return [];
-  }
+  // Modo privado ou valor corrompido: sem histórico é sempre melhor que uma
+  // tela de login quebrada.
+  return readStoredJson<unknown[]>(
+    store,
+    LOGIN_TIPS_STORAGE_KEY,
+    Array.isArray,
+    [],
+  ).filter((id) => typeof id === 'string');
 }
 
 /** Guarda o conjunto atual para que o próximo acesso o exclua. */

@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react';
-import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { AxiosAdapter, AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
+import { ProtectedRoute } from '../../components/ProtectedRoute';
 import { QueryErrorBridge } from '../../components/QueryErrorBridge';
 import { AuthProvider, useAuth } from '../../contexts/AuthContext';
 import { ToastProvider } from '../../contexts/ToastContext';
@@ -239,6 +246,40 @@ describe('AuthContext session', () => {
     }
 
     expect(logged).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a cut text', JSON.stringify(PROFILE).slice(0, 20)],
+    ['null', 'null'],
+    ['a list', JSON.stringify([PROFILE])],
+    ['an object without the profile fields', '{"theme":"dark"}'],
+  ])('opens the sign-in page when the tab profile is %s', (_, entry) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    sessionStorage.setItem('user', entry);
+    sessionStorage.setItem('authToken', 'jwt-token');
+
+    render(
+      <Routes>
+        <Route path="/login" element={<p>sign in</p>} />
+        <Route path="/" element={<ProtectedRoute>panel</ProtectedRoute>} />
+      </Routes>,
+      { wrapper },
+    );
+
+    expect(screen.getByText('sign in')).toBeInTheDocument();
+    expect(sessionStorage.getItem('user')).toBeNull();
+    expect(sessionStorage.getItem('authToken')).toBeNull();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('reads a valid tab profile', () => {
+    sessionStorage.setItem('user', JSON.stringify(PROFILE));
+    sessionStorage.setItem('authToken', 'jwt-token');
+
+    expect(openTab().result.current.user).toEqual({
+      ...PROFILE,
+      token: 'jwt-token',
+    });
   });
 
   it('keeps a shared profile without token for its tab on every load', () => {
