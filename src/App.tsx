@@ -1,5 +1,11 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useContext } from 'react';
+import {
+  Navigate,
+  Route,
+  Routes,
+  UNSAFE_LocationContext as LocationContext,
+  useOutlet,
+} from 'react-router-dom';
 
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { RoleProtectedRoute } from './components/RoleProtectedRoute';
@@ -47,15 +53,23 @@ const PageLoader = () => (
   </div>
 );
 
-const ProtectedLayout = () => (
-  <ProtectedRoute>
-    <MainLayout>
-      <Suspense fallback={<PageLoader />}>
-        <Outlet />
-      </Suspense>
-    </MainLayout>
-  </ProtectedRoute>
-);
+const ProtectedLayout = () => {
+  // During a page change the layout keeps the previous children on screen. An
+  // element and its own location (not a live <Outlet />) make that copy stay on
+  // the old page, and stop a redirect in it from running again.
+  const outlet = useOutlet();
+  const location = useContext(LocationContext);
+
+  return (
+    <ProtectedRoute>
+      <MainLayout>
+        <LocationContext.Provider value={location}>
+          <Suspense fallback={<PageLoader />}>{outlet}</Suspense>
+        </LocationContext.Provider>
+      </MainLayout>
+    </ProtectedRoute>
+  );
+};
 
 function App() {
   return (
