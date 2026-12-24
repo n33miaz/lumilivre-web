@@ -1,4 +1,7 @@
-/** Mapa de capacidades por role. Usado para ocultar menus e rotas não autorizadas. */
+/**
+ * Mapa de capacidades por role, com os nomes que a API devolve no login. Usado
+ * para ocultar menus e rotas não autorizadas.
+ */
 export const ROLE_CAPABILITIES = {
   ADMIN: {
     canManageUsers: true,
@@ -11,7 +14,7 @@ export const ROLE_CAPABILITIES = {
     canViewRanking: true,
     canViewSettings: true,
   },
-  BIBLIOTECARIO: {
+  LIBRARIAN: {
     canManageUsers: false,
     canManageReaders: true,
     canManageBooks: true,
@@ -22,7 +25,7 @@ export const ROLE_CAPABILITIES = {
     canViewRanking: true,
     canViewSettings: true,
   },
-  LEITOR: {
+  READER: {
     canManageUsers: false,
     canManageReaders: false,
     canManageBooks: false,
@@ -38,12 +41,31 @@ export const ROLE_CAPABILITIES = {
 export type UserRole = keyof typeof ROLE_CAPABILITIES;
 export type Capability = keyof (typeof ROLE_CAPABILITIES)[UserRole];
 
+/** Nomes antigos que ainda podem estar em perfis salvos no navegador. */
+const LEGACY_ROLES = new Map<string, UserRole>([
+  ['BIBLIOTECARIO', 'LIBRARIAN'],
+  ['LEITOR', 'READER'],
+]);
+
+const ROLES = Object.keys(ROLE_CAPABILITIES) as UserRole[];
+
+/** Converte o role recebido no nome da API; `undefined` se for desconhecido. */
+export function normalizeRole(role: string | undefined): UserRole | undefined {
+  if (!role) return undefined;
+  return ROLES.find((known) => known === role) ?? LEGACY_ROLES.get(role);
+}
+
 export function hasCapability(
   role: string | undefined,
   capability: Capability,
 ): boolean {
-  if (!role || !(role in ROLE_CAPABILITIES)) return false;
-  return ROLE_CAPABILITIES[role as UserRole][capability];
+  const knownRole = normalizeRole(role);
+  return !!knownRole && ROLE_CAPABILITIES[knownRole][capability];
+}
+
+/** Roles que têm a capacidade, para o `allowedRoles` das rotas. */
+export function getRolesWith(capability: Capability): UserRole[] {
+  return ROLES.filter((role) => ROLE_CAPABILITIES[role][capability]);
 }
 
 export function getDefaultRouteForRole(role: string | undefined): string {

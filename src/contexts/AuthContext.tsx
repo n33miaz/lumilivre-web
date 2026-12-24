@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from './ToastContext';
 import { queryClient } from '../services/queryClient';
 import { encerrarSessao } from '../services/authService';
+import { normalizeRole } from '../utils/roleCapabilities';
 
 interface User {
   id: string;
@@ -55,12 +56,16 @@ const loadPersistedUser = (): User | null => {
   const parsedUser = JSON.parse(storedUser) as StoredUser;
   const token = sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? parsedUser.token;
 
-  if (!token) {
-    clearPersistedUser();
-    return null;
-  }
+  // O token é por aba (sessionStorage), o perfil é de todas (localStorage). Uma
+  // aba nova sem token só não tem sessão: apagar o perfil aqui derrubava, no
+  // próximo reload, a aba que ainda estava logada.
+  if (!token) return null;
 
-  const userData = { ...parsedUser, token };
+  const userData = {
+    ...parsedUser,
+    role: normalizeRole(parsedUser.role) ?? parsedUser.role,
+    token,
+  };
 
   if (parsedUser.token) {
     persistUser(userData);
@@ -210,19 +215,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const requestUrl: string | undefined = error.config?.url;
         const onAuthRoute = isAuthEndpoint(requestUrl);
         const status = error.response?.status;
-        // O gate de primeira senha responde 403 com este código enquanto a
-        // senha inicial não for trocada. É "abra o modal de senha", não
-        // "sessão inválida" — deslogar aqui trancaria o usuário para fora do
-        // único lugar onde ele consegue resolver.
-        const isPasswordGate =
-          error.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED';
 
-        if (
-          (status === 401 || status === 403) &&
-          user &&
-          !onAuthRoute &&
-          !isPasswordGate
-        ) {
+        // Só 401 encerra a sessão: é o que a API responde para token ausente ou
+        // vencido. 403 é "logado, mas sem permissão" (ou o gate de primeira
+        // senha) — a pessoa fica onde está e quem fez a chamada mostra o erro
+        // (o QueryErrorBridge nas consultas, o onError nas mutações).
+        if (status === 401 && user && !onAuthRoute) {
           console.warn('Sessão expirada ou inválida. Realizando logout...');
 
           addToast({
