@@ -30,6 +30,11 @@ export function fromIsoDate(iso: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/** Dia de uma data do calendário, como a de publicação de um livro. */
+export function toCalendarDay(date: string): string {
+  return date.split('T')[0]; // eslint-disable-line no-restricted-syntax -- dia do calendário, não um instante
+}
+
 /** Fuso da biblioteca: o servidor conta os empréstimos em dias deste fuso. */
 export const LIBRARY_TIME_ZONE = 'America/Sao_Paulo';
 

@@ -58,6 +58,12 @@ export default tseslint.config(
         },
         {
           selector:
+            "CallExpression[callee.property.name='split'][arguments.0.value='T']:not([callee.object.callee.property.name='toISOString'])",
+          message:
+            "split('T') de um instante dá o dia em UTC. Use toLibraryDay de 'src/utils/formatters' para o dia da biblioteca ou toCalendarDay para um dia do calendário.",
+        },
+        {
+          selector:
             "NewExpression[callee.name='Date'][arguments.length=1][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/]",
           message:
             "new Date('yyyy-mm-dd') lê meia-noite em UTC. Use fromIsoDate de 'src/utils/formatters'.",

@@ -17,6 +17,7 @@ import {
 } from '../../hooks/mutations/useBookMutations';
 import { useLivroDetalhes } from '../../hooks/queries/useBookQueries';
 import { type BookFormData } from '../../schemas/bookSchema';
+import { toCalendarDay } from '../../utils/formatters';
 
 interface DetalhesLivroModalProps {
   livro: LivroAgrupado | null;
@@ -80,7 +81,7 @@ export function DetalhesLivroModal({
     ? {
         ...livroDetalhes,
         data_lancamento: livroDetalhes.data_lancamento
-          ? livroDetalhes.data_lancamento.split('T')[0]
+          ? toCalendarDay(livroDetalhes.data_lancamento)
           : '',
         cdd: livroDetalhes.cddCodigo ? String(livroDetalhes.cddCodigo) : '',
         classificacao_etaria: livroDetalhes.classificacaoEtariaRaw

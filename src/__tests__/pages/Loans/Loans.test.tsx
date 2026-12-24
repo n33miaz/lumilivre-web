@@ -3,19 +3,24 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useEmprestimos } from '../../../hooks/queries/useLoanQueries';
 import { ModalLoanDetails } from '../../../features/loans/LoanModalDetails';
 import { EmprestimosPage } from '../../../pages/Loans';
+import { getEmprestimoStatusSummary } from '../../../services/loanService';
 
-vi.mock('../../../hooks/queries/useLoanQueries', () => ({
+vi.mock('../../../hooks/queries/useLoanQueries', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useEmprestimos: vi.fn(),
-  useEmprestimoStatusSummary: () => ({ data: undefined }),
+}));
+vi.mock('../../../services/loanService', () => ({
+  getEmprestimoStatusSummary: vi.fn(),
 }));
 vi.mock('../../../features/loans/LoanModalDetails', () => ({
   ModalLoanDetails: vi.fn(() => null),
@@ -23,6 +28,14 @@ vi.mock('../../../features/loans/LoanModalDetails', () => ({
 vi.mock('../../../features/loans/LoanModalNew', () => ({
   LoanModalNew: () => null,
 }));
+
+const summary = (dueToday: number) => ({
+  all: 90,
+  active: 80,
+  overdue: 70,
+  dueToday,
+  completed: 60,
+});
 
 const renderPage = (loan: {
   dataDevolucao: string;
@@ -72,6 +85,12 @@ describe('EmprestimosPage', () => {
         disconnect() {}
       },
     );
+  });
+
+  beforeEach(() => {
+    vi.mocked(getEmprestimoStatusSummary)
+      .mockReset()
+      .mockResolvedValue(summary(5));
   });
 
   afterEach(() => {
@@ -229,5 +248,37 @@ describe('EmprestimosPage', () => {
       dataDevolucaoInicio: '2026-03-11',
     });
     expect(row.getByText('Atrasado')).toBeInTheDocument();
+  });
+
+  it('asks for the counters again on the first render after midnight', async () => {
+    vi.stubEnv('TZ', 'America/Sao_Paulo');
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-03-10T23:40:00-03:00'),
+    });
+    renderPage({ dataDevolucao: '2026-03-10' });
+    const dueToday = screen.getByRole('button', { name: /^Vence hoje/ });
+    const search = screen.getByRole('textbox');
+    await waitFor(() => expect(dueToday).toHaveTextContent('5'));
+
+    vi.setSystemTime(new Date('2026-03-10T23:50:00-03:00'));
+    fireEvent.change(search, { target: { value: 'a' } });
+    expect(getEmprestimoStatusSummary).toHaveBeenCalledTimes(1);
+
+    let answer: (value: ReturnType<typeof summary>) => void = () => {};
+    vi.mocked(getEmprestimoStatusSummary).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    vi.setSystemTime(new Date('2026-03-11T00:05:00-03:00'));
+    fireEvent.change(search, { target: { value: 'ab' } });
+    await waitFor(() =>
+      expect(getEmprestimoStatusSummary).toHaveBeenCalledTimes(2),
+    );
+    expect(dueToday).toHaveTextContent('5');
+
+    answer(summary(3));
+    await waitFor(() => expect(dueToday).toHaveTextContent('3'));
   });
 });

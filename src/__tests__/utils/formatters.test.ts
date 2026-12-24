@@ -3,6 +3,7 @@ import {
   formatarNome,
   fromIsoDate,
   fromLibraryDay,
+  toCalendarDay,
   toIsoDate,
   toLibraryDay,
 } from '../../utils/formatters';
@@ -109,4 +110,17 @@ describe('empty library days', () => {
   it('writes no instant for an empty day', () => {
     expect(fromLibraryDay('')).toBe('');
   });
+});
+
+describe('toCalendarDay', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['America/Sao_Paulo', 'Asia/Tokyo'])(
+    'in %s, keeps the written day',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      expect(toCalendarDay('2020-05-20')).toBe('2020-05-20');
+      expect(toCalendarDay('2020-05-20T00:00:00Z')).toBe('2020-05-20');
+    },
+  );
 });

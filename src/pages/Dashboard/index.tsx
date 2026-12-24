@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileDown, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import {
   Bar,
@@ -52,9 +52,10 @@ import {
 
 import {
   useDashboardStats,
-  useDashboardListas,
   useDashboardAnalytics,
 } from '../../hooks/useDashboardQueries';
+import { useEmprestimosAtivosEAtrasados } from '../../hooks/queries/useLoanQueries';
+import { buscarSolicitacoesPendentes } from '../../services/loanRequestService';
 import {
   exportDashboardXlsx,
   exportDashboardPdf,
@@ -186,7 +187,12 @@ export function DashboardPage() {
     isLoading: isStatsLoading,
     error: statsError,
   } = useDashboardStats();
-  const { solicitacoes, emprestimos } = useDashboardListas();
+  const solicitacoes = useQuery({
+    queryKey: ['dashboard-solicitacoes'],
+    queryFn: buscarSolicitacoesPendentes,
+    staleTime: 1000 * 60 * 1, // 1 minuto
+  });
+  const emprestimos = useEmprestimosAtivosEAtrasados();
   const { statsGerenciais, topLivros, emprestimosPorMes } =
     useDashboardAnalytics();
 
@@ -229,22 +235,21 @@ export function DashboardPage() {
     }));
   }, [solicitacoes.data]);
 
+  // Fora do memo: depois da meia-noite, o próximo render já usa o novo dia.
+  const hoje = toLibraryDay(new Date());
+
   const emprestimosProcessados = useMemo<EmprestimoVencer[]>(() => {
     if (!emprestimos.data) return [];
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-
     return emprestimos.data
       .map((e: EmprestimoAtivoDTO) => {
         const dataDevolucao = new Date(e.dataDevolucao + 'T00:00:00');
-        dataDevolucao.setHours(0, 0, 0, 0);
 
         let statusVencimento: EmprestimoVencer['statusVencimento'] = 'ativo';
         if (e.statusEmprestimo === 'ATRASADO') {
           statusVencimento = 'atrasado';
-        } else if (dataDevolucao.getTime() < hoje.getTime()) {
+        } else if (e.dataDevolucao < hoje) {
           statusVencimento = 'atrasado';
-        } else if (dataDevolucao.getTime() === hoje.getTime()) {
+        } else if (e.dataDevolucao === hoje) {
           statusVencimento = 'vence-hoje';
         }
 
@@ -262,7 +267,7 @@ export function DashboardPage() {
         };
       })
       .filter((item) => item.statusVencimento !== 'ativo');
-  }, [emprestimos.data, i18n.language]);
+  }, [emprestimos.data, hoje, i18n.language]);
 
   const requestsCardRef = useRef<HTMLDivElement>(null);
   const overdueCardRef = useRef<HTMLDivElement>(null);

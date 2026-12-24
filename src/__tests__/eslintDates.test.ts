@@ -14,6 +14,9 @@ describe('lint of dates', () => {
     'new Date().toISOString().slice(0, 10)',
     'new Date().toISOString().substring(0, 10)',
     "new Date('2026-03-10')",
+    "loan.dueAt.split('T')[0]",
+    "loan.dueAt?.split('T')[0]",
+    "'2026-03-11T01:00:00Z'.split('T')",
   ])('reports %s', async (expression) => {
     expect(await dateErrors(`export const x = ${expression};`)).toHaveLength(1);
   });
@@ -23,6 +26,7 @@ describe('lint of dates', () => {
     'new Date().toISOString().substring(0, 16)',
     "new Date('2026-03-10T12:00:00-03:00')",
     'new Date(2026, 2, 10)',
+    "loan.dueAt.split('-')",
   ])('accepts %s', async (expression) => {
     expect(await dateErrors(`export const x = ${expression};`)).toHaveLength(0);
   });
