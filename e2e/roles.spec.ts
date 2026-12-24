@@ -114,3 +114,29 @@ test('reader signs in, stays signed in and sees no staff area', async ({
   expect(page.url()).toContain('/admin/ranking');
   expect(refused).toEqual([]);
 });
+
+test('a tab that ends its session leaves the other one signed in', async ({
+  page: librarianTab,
+  context,
+}) => {
+  const readerTab = await context.newPage();
+  await mockApiAs(readerTab, 'READER');
+  await login(readerTab);
+  await readerTab.waitForURL('**/admin/ranking');
+
+  await mockApiAs(librarianTab, 'LIBRARIAN');
+  await login(librarianTab);
+  await librarianTab.waitForURL('**/admin/dashboard');
+
+  await readerTab.route('**/api/readers/ranking**', (route) =>
+    route.fulfill({ status: 401, json: {} }),
+  );
+  await readerTab.reload();
+  await readerTab.waitForURL('**/login');
+
+  await librarianTab.reload();
+  await expect(
+    librarianTab.locator('aside').getByRole('link', { name: 'Livros' }),
+  ).toBeVisible();
+  expect(librarianTab.url()).toContain('/admin/dashboard');
+});

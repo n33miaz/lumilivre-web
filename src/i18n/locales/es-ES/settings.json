@@ -2,6 +2,7 @@
   "page.eyebrow": "Preferencias",
   "page.title.admin": "¡Hola, administrador!",
   "page.title.librarian": "¡Hola, bibliotecario!",
+  "page.title.reader": "¡Hola, lector!",
   "page.subtitle": "Gestiona tus preferencias del sistema.",
   "button.logout": "Salir de la cuenta",
   "section.library": "Biblioteca",
