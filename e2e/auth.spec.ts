@@ -7,7 +7,7 @@ test.describe('Login Page', () => {
     await expect(
       page.getByRole('heading', { name: 'LumiLivre', level: 1 }),
     ).toBeVisible();
-    await expect(page.getByLabel(/Email/i)).toBeVisible();
+    await expect(page.getByLabel(/E-mail ou matrícula/i)).toBeVisible();
     await expect(page.getByLabel(/Senha/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /ENTRAR/i })).toBeVisible();
     await expect(page.getByText('Esqueceu sua senha?')).toBeVisible();
@@ -23,7 +23,7 @@ test.describe('Login Page', () => {
     );
 
     await page.goto('/login');
-    await page.getByLabel(/Email/i).fill('wrong@test.com');
+    await page.getByLabel(/E-mail ou matrícula/i).fill('wrong@test.com');
     await page.getByLabel(/Senha/i).fill('wrongpass');
     await page.getByRole('button', { name: /ENTRAR/i }).click();
 
@@ -78,7 +78,7 @@ test.describe('Login Page', () => {
     );
 
     await page.goto('/login');
-    await page.getByLabel(/Email/i).fill('admin@test.com');
+    await page.getByLabel(/E-mail ou matrícula/i).fill('admin@test.com');
     await page.getByLabel(/Senha/i).fill('pass123');
     await page.getByRole('button', { name: /ENTRAR/i }).click();
 
@@ -106,7 +106,7 @@ test.describe('Login Page', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel(/Email/i).fill('admin@test.com');
+    await page.getByLabel(/E-mail ou matrícula/i).fill('admin@test.com');
     await page.getByLabel(/Senha/i).fill('pass123');
     await page.getByRole('button', { name: /ENTRAR/i }).click();
 
