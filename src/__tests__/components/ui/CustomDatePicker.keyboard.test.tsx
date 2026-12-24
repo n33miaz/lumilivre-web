@@ -14,6 +14,20 @@ const calendar = () =>
   document.querySelector<HTMLElement>('[id^="datepicker-portal-"]')!;
 const isOpen = () => !calendar().classList.contains('invisible');
 
+/** O clique do navegador: apertar o botão do mouse já muda o foco. */
+const clickWithMouse = (target: Element) => {
+  if (fireEvent.mouseDown(target)) {
+    const focusable = target.closest<HTMLElement>('button, input, [tabindex]');
+    act(() =>
+      focusable
+        ? focusable.focus()
+        : (document.activeElement as HTMLElement).blur(),
+    );
+  }
+  fireEvent.mouseUp(target);
+  fireEvent.click(target);
+};
+
 const onClose = vi.fn();
 const onChange = vi.fn();
 
@@ -138,6 +152,18 @@ describe.each(Object.entries(places))('calendário %s', (_, open) => {
     expect(isOpen()).toBe(true);
     act(() => button('Depois').focus());
     expect(isOpen()).toBe(false);
+  });
+
+  it('o ícone abre, fecha e abre de novo o calendário', () => {
+    const icon = field().nextElementSibling!;
+    act(() => button('Antes').focus());
+    expect(isOpen()).toBe(false);
+
+    for (const open of [true, false, true]) {
+      clickWithMouse(icon);
+      expect(isOpen()).toBe(open);
+      expect(field()).toHaveFocus();
+    }
   });
 
   it('as setas têm o nome do mês a que levam', () => {

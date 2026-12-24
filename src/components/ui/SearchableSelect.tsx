@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import ArrowIcon from '../../assets/icons/arrow-drop.svg?react';
 import SearchIcon from '../../assets/icons/search.svg?react';
 import CloseIcon from '../../assets/icons/close.svg?react';
+import { popupVisibility } from './popupVisibility';
 
 interface Option {
   label: string;
@@ -58,6 +59,7 @@ export function SearchableSelect({
   const portalId = `dropdown-portal-${uniqueId}`;
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -109,10 +111,11 @@ export function SearchableSelect({
 
   useEffect(() => {
     if (isOpen && searchInputRef.current) {
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         searchInputRef.current?.focus();
       });
       setDisplayLimit(ITEMS_PER_BATCH);
+      return () => cancelAnimationFrame(frame);
     }
   }, [isOpen]);
 
@@ -136,15 +139,22 @@ export function SearchableSelect({
     return filteredOptions.slice(0, displayLimit);
   }, [filteredOptions, displayLimit]);
 
-  const handleSelect = (optionValue: string | number) => {
-    onChange(String(optionValue));
+  // A busca some junto com a lista; o foco que estava nela passa para o campo.
+  const closeToTrigger = () => {
     setIsOpen(false);
-    setSearchTerm('');
+    triggerRef.current?.focus();
   };
 
-  const handleClear = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleSelect = (optionValue: string | number) => {
+    onChange(String(optionValue));
+    setSearchTerm('');
+    closeToTrigger();
+  };
+
+  const handleClear = () => {
     onChange('');
+    // Sem valor, o botão de limpar sai da tela.
+    triggerRef.current?.focus();
   };
 
   const handleScroll = (e: React.UIEvent<HTMLUListElement>) => {
@@ -190,10 +200,15 @@ export function SearchableSelect({
         break;
       case 'Escape':
         e.preventDefault();
-        setIsOpen(false);
+        closeToTrigger();
         break;
       case 'Tab':
-        setIsOpen(false);
+        // Shift+Tab na busca volta para o campo. Nos outros casos o navegador
+        // (ou o diálogo) segue a partir do campo.
+        if (e.shiftKey && e.target === searchInputRef.current) {
+          e.preventDefault();
+        }
+        closeToTrigger();
         break;
     }
   };
@@ -208,6 +223,7 @@ export function SearchableSelect({
   };
 
   const hasValue = value !== '' && value !== null && value !== undefined;
+  const canClear = hasValue && !disabled;
   const resolvedPlaceholder = placeholder ?? t('select');
   const arrowColorClass =
     isOpen || (hasValue && !disabled) ? 'text-lumi-label' : 'text-gray-400';
@@ -227,12 +243,9 @@ export function SearchableSelect({
           zIndex: 9999,
         }}
         className={`
-          flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-xl overflow-hidden origin-top transition-[opacity,transform] duration-150 ease-out
-          ${
-            isOpen
-              ? 'opacity-100 scale-y-100 translate-y-0 pointer-events-auto'
-              : 'opacity-0 scale-y-95 -translate-y-2 pointer-events-none'
-          }
+          flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-xl overflow-hidden origin-top duration-150 ease-out
+          ${popupVisibility(isOpen)}
+          ${isOpen ? 'scale-y-100 translate-y-0' : 'scale-y-95 -translate-y-2'}
         `}
         onMouseDown={(e) => e.preventDefault()}
       >
@@ -310,54 +323,71 @@ export function SearchableSelect({
     <div className={`relative ${className}`} ref={containerRef}>
       {label && <label className={labelStyles}>{label}</label>}
 
-      <button
-        type="button"
-        onClick={() => !disabled && setIsOpen(!isOpen)}
-        onKeyDown={handleKeyDown}
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        className={`
-          flex items-center justify-between w-full px-3 py-2 text-sm border rounded-md
-          ${
-            disabled
-              ? 'bg-gray-100 dark:bg-gray-700 cursor-not-allowed text-gray-400 border-gray-200 dark:border-gray-600'
-              : 'row-hover bg-white dark:bg-gray-800 cursor-pointer border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-lumi-primary focus:border-lumi-primary'
-          }
-          ${isOpen ? 'ring-2 ring-lumi-primary border-lumi-primary' : ''}
-        `}
+      {/* O fundo fica no contêiner para o realce cobrir o campo inteiro também
+          com o ponteiro no botão de limpar. */}
+      <div
+        className={`relative rounded-md ${
+          disabled
+            ? 'bg-gray-100 dark:bg-gray-700'
+            : 'row-hover bg-white dark:bg-gray-800'
+        }`}
       >
-        <div className="flex items-center gap-2 truncate">
-          <span
-            className={`truncate ${
-              !selectedOption
-                ? 'text-gray-500 dark:text-gray-400'
-                : 'text-gray-700 dark:text-gray-200'
-            }`}
-          >
-            {selectedOption ? selectedOption.label : resolvedPlaceholder}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1 ml-2">
-          {value && !disabled && (
-            <div
-              role="button"
-              onClick={handleClear}
-              className="p-0.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-red-500 flex items-center justify-center"
-              title={t('action.clear_selection')}
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => !disabled && setIsOpen(!isOpen)}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          className={`
+            flex items-center justify-between w-full px-3 py-2 text-sm border rounded-md
+            ${
+              disabled
+                ? 'cursor-not-allowed text-gray-400 border-gray-200 dark:border-gray-600'
+                : 'cursor-pointer border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-lumi-primary focus:border-lumi-primary'
+            }
+            ${isOpen ? 'ring-2 ring-lumi-primary border-lumi-primary' : ''}
+          `}
+        >
+          <div className="flex items-center gap-2 truncate">
+            <span
+              className={`truncate ${
+                !selectedOption
+                  ? 'text-gray-500 dark:text-gray-400'
+                  : 'text-gray-700 dark:text-gray-200'
+              }`}
             >
-              <CloseIcon className="w-4 h-4" />
-            </div>
-          )}
+              {selectedOption ? selectedOption.label : resolvedPlaceholder}
+            </span>
+          </div>
 
-          <span className={`text-[10px] flex items-center ${arrowColorClass}`}>
-            <ArrowIcon
-              className={`w-4 h-4 fill-current ${isOpen ? 'rotate-180' : ''}`}
-            />
-          </span>
-        </div>
-      </button>
+          <div className="flex items-center gap-1 ml-2">
+            {/* Lugar do botão de limpar, que fica por cima. */}
+            {canClear && <span className="w-5 h-5" />}
+
+            <span
+              className={`text-[10px] flex items-center ${arrowColorClass}`}
+            >
+              <ArrowIcon
+                className={`w-4 h-4 fill-current ${isOpen ? 'rotate-180' : ''}`}
+              />
+            </span>
+          </div>
+        </button>
+
+        {canClear && (
+          <button
+            type="button"
+            onClick={handleClear}
+            className="absolute right-[33px] top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-red-500 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-lumi-primary"
+            title={t('action.clear_selection')}
+            aria-label={t('action.clear_selection')}
+          >
+            <CloseIcon className="w-4 h-4" />
+          </button>
+        )}
+      </div>
 
       {renderDropdown()}
     </div>

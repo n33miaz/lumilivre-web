@@ -305,4 +305,103 @@ test.describe('Acessibilidade critica', () => {
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
   });
+
+  test('listas e limpar selecao funcionam so com o teclado', async ({
+    page,
+  }) => {
+    await injectAuthUser(page);
+    await mockProtectedApis(page);
+    await page.route('**/api/courses**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          content: [
+            { id: 1, name: 'Curso A' },
+            { id: 2, name: 'Curso B' },
+          ],
+        }),
+      }),
+    );
+    await page.goto('/admin/readers');
+
+    // Dois campos vizinhos: o de busca (curso) e a lista simples (turno).
+    const checkFields = async (scope: Locator, courseIndex: number) => {
+      const fields = scope.locator('[aria-haspopup="listbox"]');
+      const course = fields.nth(courseIndex);
+      const shift = fields.nth(courseIndex + 1);
+      const clear = scope.getByRole('button', { name: 'Limpar seleção' });
+
+      // Sem valor, o Tab vai direto ao campo seguinte.
+      await course.focus();
+      await page.keyboard.press('Tab');
+      await expect(shift).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(course).toBeFocused();
+
+      for (const key of ['Enter', 'Space']) {
+        await page.keyboard.press('Enter');
+        await expect(page.locator('input:focus')).toHaveAttribute(
+          'placeholder',
+          'Buscar',
+        );
+        await page.keyboard.type('Curso B');
+        await page.keyboard.press('Enter');
+        await expect(course).toHaveText('Curso B');
+        await expect(course).toBeFocused();
+
+        // Com valor, o botao de limpar vem entre os dois campos.
+        await page.keyboard.press('Tab');
+        await expect(clear).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(shift).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(clear).toBeFocused();
+        await page.keyboard.press(key);
+        await expect(clear).toBeHidden();
+        await expect(course).toBeFocused();
+        await expect(course).toHaveAttribute('aria-expanded', 'false');
+        await expect(scope).toBeVisible();
+      }
+
+      // O Tab dado na busca aberta segue a partir do campo.
+      await page.keyboard.press('Enter');
+      await expect(page.locator('input:focus')).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(shift).toBeFocused();
+    };
+
+    // Fora de uma janela: o painel de filtros.
+    await page.locator('#filter-toggle-button').click();
+    const panel = page.locator('#filter-panel-portal');
+    await checkFields(panel, 1);
+    // Do ultimo controle do painel, o Tab nao entra em nenhuma lista fechada.
+    await panel.getByRole('button').last().focus();
+    for (let step = 0; step < 5; step += 1) {
+      await page.keyboard.press('Tab');
+      expect(
+        await page.evaluate(
+          () => !!document.activeElement?.closest('[id^="dropdown-portal-"]'),
+        ),
+      ).toBe(false);
+    }
+    await page.locator('#filter-toggle-button').click();
+    await expect(panel).toBeHidden();
+
+    // Dentro de uma janela: o cadastro.
+    await page.getByRole('button', { name: 'Novo leitor' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Cadastrar Novo Leitor' });
+    await expect(dialog).toBeFocused();
+    await checkFields(dialog, 0);
+
+    // O icone abre, fecha e abre de novo o calendario, com o mouse.
+    const date = dialog.getByPlaceholder('dia/mês/ano').first();
+    const icon = date.locator('xpath=following-sibling::div');
+    const calendar = page.locator('[id^="datepicker-portal-"].visible');
+    for (const open of [1, 0, 1]) {
+      await icon.click();
+      await expect(calendar).toHaveCount(open);
+      await expect(date).toBeFocused();
+    }
+  });
 });

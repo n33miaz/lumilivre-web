@@ -14,6 +14,7 @@ import CalendarIcon from '../../assets/icons/date.svg?react';
 import ArrowLeftIcon from '../../assets/icons/arrow-left.svg?react';
 import ArrowRightIcon from '../../assets/icons/arrow-right.svg?react';
 import ArrowDropIcon from '../../assets/icons/arrow-drop.svg?react';
+import { popupVisibility } from './popupVisibility';
 
 interface CustomDatePickerProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
@@ -388,10 +389,11 @@ export const CustomDatePicker = forwardRef<
         className={`
           w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-xl overflow-hidden duration-150 ease-out
           ${direction === 'up' ? 'origin-bottom' : 'origin-top'}
+          ${popupVisibility(isOpen)}
           ${
             isOpen
-              ? 'visible transition-[opacity,transform] opacity-100 scale-y-100 translate-y-0 pointer-events-auto'
-              : `invisible transition-[opacity,transform,visibility] opacity-0 scale-y-0 pointer-events-none ${direction === 'up' ? 'translate-y-2' : '-translate-y-2'}`
+              ? 'scale-y-100 translate-y-0'
+              : `scale-y-0 ${direction === 'up' ? 'translate-y-2' : '-translate-y-2'}`
           }
         `}
         onMouseDown={(e) => e.preventDefault()}
@@ -512,6 +514,9 @@ export const CustomDatePicker = forwardRef<
 
         <div
           className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 ${props.disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+          // Sem isto o foco iria para o diálogo em volta, o que fecha o
+          // calendário, e o clique logo depois o abriria de novo.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             if (props.disabled) return;
             inputRef.current?.focus();

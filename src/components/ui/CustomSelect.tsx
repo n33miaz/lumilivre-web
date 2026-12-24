@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import ArrowIcon from '../../assets/icons/arrow-drop.svg?react';
+import { popupVisibility } from './popupVisibility';
 
 interface Option {
   label: string;
@@ -227,10 +228,10 @@ export function CustomSelect({
     }
 
     const animationClasses = isOpen
-      ? 'opacity-100 scale-y-100 translate-y-0 pointer-events-auto'
+      ? 'scale-y-100 translate-y-0'
       : menuPlacement === 'down'
-        ? 'opacity-0 scale-y-95 -translate-y-2 pointer-events-none'
-        : 'opacity-0 scale-y-95 translate-y-2 pointer-events-none';
+        ? 'scale-y-95 -translate-y-2'
+        : 'scale-y-95 translate-y-2';
 
     const originClass =
       menuPlacement === 'down' ? 'origin-top' : 'origin-bottom';
@@ -240,8 +241,9 @@ export function CustomSelect({
         id={portalId}
         style={style}
         className={`
-          overflow-y-auto custom-scrollbar bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg transition-[opacity,transform] duration-150 ease-out
+          overflow-y-auto custom-scrollbar bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg duration-150 ease-out
           ${originClass}
+          ${popupVisibility(isOpen)}
           ${animationClasses}
         `}
         onMouseDown={(e) => e.preventDefault()}
