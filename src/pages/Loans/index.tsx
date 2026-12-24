@@ -279,16 +279,13 @@ export function EmprestimosPage() {
         // O prazo é um dia do calendário, o mesmo que a linha mostra.
         const dataDevolucaoObj = fromIsoDate(item.dataDevolucao.split('T')[0]);
 
-        let devolvidoComAtraso = false;
-        if (item.dataRetorno) {
-          // Com hora é um instante; sem hora, um dia do calendário.
-          const dataRetornoObj = item.dataRetorno.includes('T')
-            ? new Date(item.dataRetorno)
-            : fromIsoDate(item.dataRetorno);
-          dataRetornoObj.setHours(0, 0, 0, 0);
-          devolvidoComAtraso =
-            dataRetornoObj.getTime() > dataDevolucaoObj.getTime();
-        }
+        // Com hora é um instante; sem hora, um dia do calendário.
+        const diaRetorno = item.dataRetorno?.includes('T')
+          ? toIsoDate(new Date(item.dataRetorno))
+          : item.dataRetorno;
+        const devolvidoComAtraso =
+          !!diaRetorno &&
+          fromIsoDate(diaRetorno).getTime() > dataDevolucaoObj.getTime();
 
         let status: StatusEmprestimoDisplay;
         if (item.statusEmprestimo === 'CONCLUIDO') {
@@ -316,7 +313,7 @@ export function EmprestimosPage() {
           curso: item.curso || '-',
           emprestimo: formatarDataIso(item.dataEmprestimo),
           devolucao: formatarDataIso(item.dataDevolucao),
-          devolvido: formatarDataIso(item.dataRetorno),
+          devolvido: formatarDataIso(diaRetorno),
           devolvidoComAtraso,
           rawDataEmprestimo: item.dataEmprestimo
             ? item.dataEmprestimo.split('T')[0]

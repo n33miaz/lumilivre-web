@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -113,5 +113,23 @@ describe('EmprestimosPage', () => {
     expect(row.queryByTitle('Devolvido após o prazo combinado') !== null).toBe(
       late,
     );
+  });
+
+  it.each([
+    ['America/Sao_Paulo', '2026-03-11T01:00:00Z', '10/03/2026', false],
+    ['Asia/Tokyo', '2026-03-10T16:00:00Z', '11/03/2026', true],
+    ['America/Sao_Paulo', '2026-03-11', '11/03/2026', true],
+    ['Asia/Tokyo', '2026-03-11', '11/03/2026', true],
+  ])('in %s, a return on %s shows %s, late: %s', (zone, at, shown, late) => {
+    vi.stubEnv('TZ', zone);
+
+    const row = renderPage({ dataDevolucao: '2026-03-09', dataRetorno: at });
+    expect(row.getByText(shown)).toBeInTheDocument();
+    cleanup();
+
+    const dueRow = renderPage({ dataDevolucao: '2026-03-10', dataRetorno: at });
+    expect(
+      dueRow.queryByTitle('Devolvido após o prazo combinado') !== null,
+    ).toBe(late);
   });
 });
