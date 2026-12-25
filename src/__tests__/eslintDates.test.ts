@@ -1,5 +1,5 @@
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const eslint = new ESLint();
 
@@ -9,6 +9,12 @@ const dateErrors = async (code: string) => {
 };
 
 describe('lint of dates', () => {
+  // A primeira análise carrega a configuração e os plugins; numa máquina lenta
+  // isso passa do limite de um teste comum.
+  beforeAll(async () => {
+    await dateErrors('');
+  }, 60_000);
+
   it.each([
     "new Date().toISOString().split('T')",
     'new Date().toISOString().slice(0, 10)',

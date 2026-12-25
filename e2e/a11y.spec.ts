@@ -265,10 +265,13 @@ test.describe('Acessibilidade critica', () => {
     await calendar.getByRole('button').nth(1).focus();
     await page.keyboard.press('Enter');
     const thisYear = String(new Date().getFullYear());
-    await expect(
-      calendar.getByRole('button', { name: thisYear, exact: true }),
-    ).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press('Tab');
+    const chosenYear = calendar.getByRole('button', {
+      name: thisYear,
+      exact: true,
+    });
+    await expect(chosenYear).toBeFocused();
+    await expect(chosenYear).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Home');
     const farYear = calendar.getByRole('button').nth(1);
     await expect(farYear).toBeFocused();
     await expect
