@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Megaphone, Paperclip, GraduationCap, Pin } from 'lucide-react';
 
 import { Modal } from '../../components/ui/Modal';
-import { TableSearch } from '../../components/ui/TableSearch';
+import { ListHeader, ListSearch } from '../../components/ui/ListTable';
 import { TableFooter } from '../../components/ui/TableFooter';
 import { ContentModalNew } from '../../features/contents/ContentModalNew';
 import { ContentModalDetails } from '../../features/contents/ContentModalDetails';
@@ -23,24 +23,6 @@ import {
   type ContentResponse,
   type ContentFilterParams,
 } from '../../services/contentService';
-
-function PlusIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
 
 const TYPE_ICON: Record<string, typeof Megaphone> = {
   ANNOUNCEMENT: Megaphone,
@@ -211,68 +193,33 @@ export function ConteudosPage() {
         content={selected}
       />
 
-      <div className="shrink-0 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lumi-primary/10 text-lumi-primary dark:bg-lumi-label/10 dark:text-lumi-label">
-            <Megaphone className="h-6 w-6" />
-          </span>
-          <div>
-            <div className="text-xs font-semibold tracking-wider text-lumi-primary dark:text-lumi-label uppercase">
-              {t('page.eyebrow')}
-            </div>
-            <h1 className="font-display font-extrabold text-3xl text-gray-900 dark:text-white mt-1">
-              {t('page.title')}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {t('page.subtitle')}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="h-10 shrink-0 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md self-start sm:self-center"
-        >
-          <PlusIcon /> {t('button.new')}
-        </button>
-      </div>
+      <ListHeader
+        namespace="contents"
+        icon={Megaphone}
+        onNew={() => setIsModalOpen(true)}
+      />
 
-      <div className="shrink-0 flex flex-col gap-3 lg:flex-row">
-        <TableSearch
-          className="flex-1"
-          value={termoBusca}
-          onChange={setTermoBusca}
-          onSubmit={handleSearchSubmit}
-          onClear={() => setTermoBusca('')}
-          placeholder={t('search.placeholder')}
+      <ListSearch
+        value={termoBusca}
+        onChange={setTermoBusca}
+        onSubmit={handleSearchSubmit}
+        onClear={() => setTermoBusca('')}
+        placeholder={t('search.placeholder')}
+        isFilterOpen={isFilterOpen}
+        onToggleFilter={() => setIsFilterOpen((prev) => !prev)}
+        hasFilterIcon={false}
+      >
+        <ContentFilter
+          isOpen={isFilterOpen}
+          onClose={() => setIsFilterOpen(false)}
+          filters={filterParams}
+          onFilterChange={(field, value) =>
+            setFilterParams((prev) => ({ ...prev, [field]: value }))
+          }
+          onApply={handleApplyFilters}
+          onClear={handleClearFilters}
         />
-        <div className="relative shrink-0">
-          <button
-            id="filter-toggle-button"
-            type="button"
-            onClick={() => setIsFilterOpen((prev) => !prev)}
-            className={`h-11 w-full lg:w-auto px-4 rounded-xl bg-white dark:bg-dark-card border inline-flex items-center justify-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200 transition-colors ${
-              isFilterOpen
-                ? 'border-lumi-primary ring-2 ring-lumi-primary'
-                : 'border-gray-200 dark:border-white/10 hover:border-lumi-primary'
-            }`}
-          >
-            {t('common:action.advanced_filter')}
-          </button>
-          {/* Montado sempre: quem decide render é o `usePresence` do `FilterPanel`.
-              Desmontar aqui matava a animação de fechamento. */}
-          <ContentFilter
-            isOpen={isFilterOpen}
-            onClose={() => setIsFilterOpen(false)}
-            filters={filterParams}
-            onFilterChange={(field, value) =>
-              setFilterParams((prev) => ({ ...prev, [field]: value }))
-            }
-            onApply={handleApplyFilters}
-            onClear={handleClearFilters}
-          />
-        </div>
-      </div>
+      </ListSearch>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4">
         {/* Piso de altura só no mobile: sem ele a grade ficava com meia linha de
