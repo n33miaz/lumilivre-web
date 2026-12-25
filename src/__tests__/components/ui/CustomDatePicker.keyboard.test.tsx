@@ -148,6 +148,81 @@ describe.each(Object.entries(places))('calendário %s', (_, open) => {
     expect(button('março 2024')).toHaveFocus();
   });
 
+  it('a lista de anos abre com o foco no ano escolhido', () => {
+    const title = button('março 2026');
+    act(() => title.focus());
+    fireEvent.click(title);
+
+    expect(button('2026')).toHaveFocus();
+  });
+
+  it('aberta pelo mouse, a lista de anos deixa o foco no campo', () => {
+    clickWithMouse(button('março 2026'));
+    expect(field()).toHaveFocus();
+
+    press('Tab');
+    press('Tab');
+    expect(button('2026')).toHaveFocus();
+  });
+
+  it('a lista de anos é uma só parada do Tab', () => {
+    const title = button('março 2026');
+    act(() => title.focus());
+    fireEvent.click(title);
+    press('ArrowLeft');
+    expect(button('2025')).toHaveFocus();
+
+    press('Tab', true);
+    expect(title).toHaveFocus();
+    press('Tab');
+    expect(button('2025')).toHaveFocus();
+
+    expect(press('Tab')).toBe(true);
+    expect(field()).toHaveFocus();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('as setas, Home e End andam na lista de anos sem sair dela', () => {
+    const title = button('março 2026');
+    act(() => title.focus());
+    fireEvent.click(title);
+    const years = [...calendar().querySelectorAll('button')].slice(1);
+    const first = years[0].textContent!;
+    const last = years.at(-1)!.textContent!;
+
+    for (const [key, year] of [
+      ['ArrowUp', '2022'],
+      ['ArrowRight', '2023'],
+      ['ArrowDown', '2027'],
+      ['ArrowLeft', '2026'],
+      ['Home', first],
+      ['ArrowLeft', first],
+      ['ArrowUp', first],
+      ['End', last],
+      ['ArrowRight', last],
+      ['ArrowDown', last],
+    ]) {
+      expect(press(key)).toBe(false);
+      expect(button(year)).toHaveFocus();
+    }
+  });
+
+  it('andar na lista de anos não a rola de volta ao ano escolhido', () => {
+    const title = button('março 2026');
+    act(() => title.focus());
+    fireEvent.click(title);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+
+    press('Home');
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('ao fechar, o calendário já não pode receber o foco', () => {
+    expect(calendar()).not.toHaveAttribute('inert');
+    press('Escape');
+    expect(calendar()).toHaveAttribute('inert');
+  });
+
   it('fecha quando o foco vai para outro campo', () => {
     expect(isOpen()).toBe(true);
     act(() => button('Depois').focus());
@@ -171,6 +246,16 @@ describe.each(Object.entries(places))('calendário %s', (_, open) => {
     expect(button('abril 2026')).not.toBe(button('maio 2026'));
     expect(button('março 2026')).toBeInTheDocument();
   });
+});
+
+it('com um ano fora da lista, o Tab ainda entra nela', () => {
+  render(<CustomDatePicker value="1850-03-10" onChange={onChange} />);
+  act(() => field().focus());
+  fireEvent.click(button('março 1850'));
+
+  press('Tab');
+  press('Tab');
+  expect(calendar().querySelectorAll('button')[1]).toHaveFocus();
 });
 
 describe('calendário numa janela', () => {

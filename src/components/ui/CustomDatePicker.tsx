@@ -32,6 +32,16 @@ const formatInputDate = (date: Date) => {
   return `${day}/${month}/${year}`;
 };
 
+const YEAR_COLUMNS = 4;
+
+/** Quanto cada seta anda na lista de anos. */
+const YEAR_STEPS: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -YEAR_COLUMNS,
+  ArrowDown: YEAR_COLUMNS,
+};
+
 export const CustomDatePicker = forwardRef<
   HTMLInputElement,
   CustomDatePickerProps
@@ -41,6 +51,8 @@ export const CustomDatePicker = forwardRef<
   const [inputValue, setInputValue] = useState('');
   const [viewDate, setViewDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'days' | 'years'>('days');
+  /** Ano em que o foco está na lista; sem ele, vale o ano escolhido. */
+  const [focusedYear, setFocusedYear] = useState<number | null>(null);
 
   const [coords, setCoords] = useState({ top: 0, left: 0 });
   const [direction, setDirection] = useState<'down' | 'up'>('down');
@@ -58,6 +70,7 @@ export const CustomDatePicker = forwardRef<
   const inputRef = useRef<HTMLInputElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLButtonElement>(null);
+  const yearStopRef = useRef<HTMLButtonElement>(null);
   /** O foco volta ao campo sem reabrir o calendário. */
   const keepClosedRef = useRef(false);
 
@@ -97,8 +110,8 @@ export const CustomDatePicker = forwardRef<
 
       setDirection(newDirection);
 
-      // Rolar a lista de anos também passa por aqui. Sem mudança de posição não
-      // há nova renderização, que traria a lista de volta ao ano escolhido.
+      // Rolar a lista de anos também passa por aqui; sem mudança de posição não
+      // há nova renderização.
       setCoords((prev) =>
         prev.top === top && prev.left === rect.left
           ? prev
@@ -119,6 +132,16 @@ export const CustomDatePicker = forwardRef<
       window.removeEventListener('resize', updatePosition);
     };
   }, [isOpen, updatePosition]);
+
+  // A lista de anos abre no ano escolhido. O foco só vai para ele se já estava
+  // no calendário: quem abriu com o mouse continua no campo.
+  useLayoutEffect(() => {
+    if (viewMode !== 'years') return;
+    if (calendarRef.current?.contains(document.activeElement)) {
+      yearStopRef.current?.focus({ preventScroll: true });
+    }
+    yearStopRef.current?.scrollIntoView({ block: 'center' });
+  }, [viewMode]);
 
   // --- Fechar ao clicar fora ---
   useEffect(() => {
@@ -169,7 +192,9 @@ export const CustomDatePicker = forwardRef<
     if (event.key !== 'Tab') return;
 
     const buttons = [
-      ...(calendarRef.current?.querySelectorAll('button') ?? []),
+      ...(calendarRef.current?.querySelectorAll<HTMLButtonElement>(
+        'button:not([tabindex="-1"])',
+      ) ?? []),
     ];
     // No campo o índice é -1: Tab leva ao primeiro botão, e Shift+Tab sai.
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -184,6 +209,22 @@ export const CustomDatePicker = forwardRef<
     }
     event.preventDefault();
     (buttons[target] ?? inputRef.current)?.focus();
+  };
+
+  // A lista de anos é uma só parada do Tab; dentro dela andam as setas.
+  const handleYearKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+    const years = [...event.currentTarget.querySelectorAll('button')];
+    const index = years.indexOf(document.activeElement as HTMLButtonElement);
+    let target: number;
+    if (event.key === 'Home') target = 0;
+    else if (event.key === 'End') target = years.length - 1;
+    else if (event.key in YEAR_STEPS) target = index + YEAR_STEPS[event.key];
+    else return;
+
+    event.preventDefault();
+    years[target]?.focus();
   };
 
   const handleBlur = (event: React.FocusEvent) => {
@@ -338,24 +379,33 @@ export const CustomDatePicker = forwardRef<
 
   const renderYears = () => {
     const currentYear = new Date().getFullYear();
+    const firstYear = currentYear - 100;
+    const lastYear = currentYear + 10;
     const years = [];
 
-    for (let y = currentYear - 100; y <= currentYear + 10; y++) {
+    for (let y = firstYear; y <= lastYear; y++) {
       years.push(y);
     }
 
+    // O ano digitado pode estar fora da lista; a parada fica na ponta dela.
+    const yearStop = Math.min(
+      Math.max(focusedYear ?? viewDate.getFullYear(), firstYear),
+      lastYear,
+    );
+
     return (
-      <div className="grid grid-cols-4 gap-2 max-h-60 overflow-y-auto custom-scrollbar p-2">
+      <div
+        onKeyDown={handleYearKeyDown}
+        className="grid grid-cols-4 gap-2 max-h-60 overflow-y-auto custom-scrollbar p-2"
+      >
         {years.map((y) => (
           <button
             key={y}
             type="button"
             onClick={() => changeYear(y)}
-            ref={
-              y === viewDate.getFullYear()
-                ? (el) => el?.scrollIntoView({ block: 'center' })
-                : null
-            }
+            onFocus={() => setFocusedYear(y)}
+            tabIndex={y === yearStop ? 0 : -1}
+            ref={y === yearStop ? yearStopRef : null}
             className={`
               row-hover py-2 text-sm rounded-md
               ${y === viewDate.getFullYear() ? 'bg-lumi-primary/10 text-lumi-primary font-bold' : 'text-gray-700 dark:text-gray-200'}
@@ -388,6 +438,8 @@ export const CustomDatePicker = forwardRef<
         id={`datepicker-portal-${label || 'date'}`}
         ref={calendarRef}
         style={style}
+        // Já no início da animação de saída, antes de o `invisible` valer.
+        inert={!isOpen}
         className={`
           w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-xl overflow-hidden duration-150 ease-out
           ${direction === 'up' ? 'origin-bottom' : 'origin-top'}
@@ -416,7 +468,10 @@ export const CustomDatePicker = forwardRef<
           <button
             ref={titleRef}
             type="button"
-            onClick={() => setViewMode(viewMode === 'days' ? 'years' : 'days')}
+            onClick={() => {
+              setFocusedYear(null);
+              setViewMode(viewMode === 'days' ? 'years' : 'days');
+            }}
             className="flex items-center gap-1 text-sm font-bold text-gray-800 dark:text-white hover:text-lumi-primary"
           >
             {viewMode === 'days'

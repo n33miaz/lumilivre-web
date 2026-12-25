@@ -1,5 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,11 +36,16 @@ const requests = {
 };
 const names = ['list', 'counters', 'active'] as const;
 
+const onError = vi.fn();
+
 const renderQueries = () => {
-  const client = new QueryClient();
+  const client = new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    defaultOptions: { queries: { retry: false } },
+  });
   return renderHook(
-    () => ({
-      list: useEmprestimos(0, 10, 'status,asc', '', noFilters),
+    ({ page }) => ({
+      list: useEmprestimos(page, 10, 'status,asc', '', noFilters),
       counters: useEmprestimoStatusSummary(),
       active: useEmprestimosAtivosEAtrasados(),
       create: useCreateLoan(),
@@ -44,6 +53,7 @@ const renderQueries = () => {
       remove: useDeleteLoan(),
     }),
     {
+      initialProps: { page: 0 },
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
@@ -82,7 +92,7 @@ describe('loan queries', () => {
         }),
       );
       vi.setSystemTime(new Date('2026-03-11T00:05:00-03:00'));
-      rerender();
+      rerender({ page: 0 });
 
       await waitFor(() => expect(requests[name]).toHaveBeenCalledTimes(2));
       expect(result.current[name].data).toBe('old');
@@ -92,6 +102,59 @@ describe('loan queries', () => {
       await waitFor(() => expect(result.current[name].data).toBe('new'));
     },
   );
+
+  it.each(names)(
+    'keeps the last good %s when the request of a new day fails',
+    async (name) => {
+      const { result, rerender } = renderQueries();
+      await waitFor(() => expect(result.current[name].data).toBe('old'));
+
+      requests[name].mockRejectedValue(new Error('refused'));
+      vi.setSystemTime(new Date('2026-03-11T00:05:00-03:00'));
+      rerender({ page: 0 });
+
+      await waitFor(() => expect(result.current[name].isError).toBe(true));
+      expect(result.current[name].data).toBe('old');
+      // As telas trocam o conteúdo pela mensagem quando há `error`.
+      expect(result.current[name].error).toBeNull();
+      expect(onError).toHaveBeenCalledTimes(1);
+
+      // Outro dia sem resposta: os dados continuam lá.
+      vi.setSystemTime(new Date('2026-03-12T00:05:00-03:00'));
+      rerender({ page: 0 });
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+      expect(result.current[name].data).toBe('old');
+
+      requests[name].mockResolvedValue('new' as never);
+      await act(async () => {
+        await result.current[name].refetch();
+      });
+      await waitFor(() => expect(result.current[name].data).toBe('new'));
+      expect(result.current[name].isError).toBe(false);
+    },
+  );
+
+  it.each(names)('reports the error of the %s without data', async (name) => {
+    const refused = new Error('refused');
+    requests[name].mockRejectedValue(refused);
+    const { result } = renderQueries();
+
+    await waitFor(() => expect(result.current[name].isError).toBe(true));
+    expect(result.current[name].data).toBeUndefined();
+    expect(result.current[name].error).toBe(refused);
+  });
+
+  it('does not show the rows of another page when a page fails', async () => {
+    const { result, rerender } = renderQueries();
+    await waitFor(() => expect(result.current.list.data).toBe('old'));
+
+    const refused = new Error('refused');
+    requests.list.mockRejectedValue(refused);
+    rerender({ page: 1 });
+
+    await waitFor(() => expect(result.current.list.error).toBe(refused));
+    expect(result.current.list.data).toBeUndefined();
+  });
 
   // Neste fuso o dia do aparelho vira ao meio-dia da biblioteca.
   it('does not ask again when only the day of the device changes', async () => {
@@ -103,7 +166,7 @@ describe('loan queries', () => {
     );
 
     vi.setSystemTime(new Date('2026-03-11T00:05:00+09:00'));
-    rerender();
+    rerender({ page: 0 });
     await act(async () => {});
 
     names.forEach((name) =>
