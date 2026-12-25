@@ -16,6 +16,7 @@ import {
   useDeleteLoan,
 } from '../../hooks/mutations/useLoanMutations';
 import { type LoanFormData } from '../../schemas/loanSchema';
+import { toLibraryDay } from '../../utils/formatters';
 
 interface EmprestimoDados {
   id: string;
@@ -123,12 +124,8 @@ export function ModalLoanDetails({
     livro_id: livroIdEncontrado,
     livroNome: emprestimoAtual.livroNome,
     exemplar_tombo: emprestimoAtual.exemplarTombo,
-    data_emprestimo: emprestimoAtual.dataEmprestimo
-      ? new Date(emprestimoAtual.dataEmprestimo).toISOString().split('T')[0]
-      : '',
-    data_devolucao: emprestimoAtual.dataDevolucao
-      ? new Date(emprestimoAtual.dataDevolucao).toISOString().split('T')[0]
-      : '',
+    data_emprestimo: toLibraryDay(emprestimoAtual.dataEmprestimo),
+    data_devolucao: toLibraryDay(emprestimoAtual.dataDevolucao),
   } : undefined;
 
   return (

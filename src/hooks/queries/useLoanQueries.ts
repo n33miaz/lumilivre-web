@@ -7,6 +7,15 @@ import {
   getEmprestimoStatusSummary,
   type EmprestimoFilterParams,
 } from '../../services/loanService';
+import { toLibraryDay } from '../../utils/formatters';
+
+/**
+ * Início da chave das consultas cuja resposta depende do dia da biblioteca:
+ * depois da meia-noite, o próximo render já pergunta de novo. Começa com
+ * 'emprestimos' de propósito: as mutações de empréstimo invalidam por esse
+ * prefixo, então criar/devolver/excluir atualiza todas juntas.
+ */
+const loanDayKey = () => ['emprestimos', toLibraryDay(new Date())];
 
 export function useEmprestimos(
   page: number,
@@ -16,7 +25,15 @@ export function useEmprestimos(
   filtrosAvancados: EmprestimoFilterParams,
 ) {
   return useQuery({
-    queryKey: ['emprestimos', page, size, sort, termoBusca, filtrosAvancados],
+    queryKey: [
+      ...loanDayKey(),
+      'lista',
+      page,
+      size,
+      sort,
+      termoBusca,
+      filtrosAvancados,
+    ],
     queryFn: () => {
       const temFiltro = Object.values(filtrosAvancados).some((v) => !!v);
       if (temFiltro) {
@@ -34,23 +51,21 @@ export function useEmprestimos(
   });
 }
 
-/**
- * Contadores globais por status dos cartões-aba. A chave começa com
- * 'emprestimos' de propósito: as mutações de empréstimo invalidam por esse
- * prefixo, então criar/devolver/excluir já atualiza os contadores junto da lista.
- */
+/** Contadores globais por status dos cartões-aba. */
 export function useEmprestimoStatusSummary() {
   return useQuery({
-    queryKey: ['emprestimos', 'status-summary'],
+    queryKey: [...loanDayKey(), 'status-summary'],
     queryFn: getEmprestimoStatusSummary,
+    placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 1, // 1 minuto
   });
 }
 
 export function useEmprestimosAtivosEAtrasados() {
   return useQuery({
-    queryKey: ['emprestimos-ativos-atrasados'],
+    queryKey: [...loanDayKey(), 'ativos-atrasados'],
     queryFn: buscarEmprestimosAtivosEAtrasados,
+    placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 2, // 2 minutos
   });
 }

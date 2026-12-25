@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileDown, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import {
   Bar,
@@ -26,7 +26,12 @@ import { TableFooter } from '../../components/ui/TableFooter';
 import { Modal } from '../../components/ui/Modal';
 import { ModalLoanDetails } from '../../features/loans/LoanModalDetails';
 import { LoanModalRequest } from '../../features/loans/LoanModalRequest';
-import { formatarNome } from '../../utils/formatters';
+import {
+  formatarNome,
+  fromIsoDate,
+  toIsoDate,
+  toLibraryDay,
+} from '../../utils/formatters';
 import {
   useTablePageSize,
   type PageSizeChoice,
@@ -47,9 +52,10 @@ import {
 
 import {
   useDashboardStats,
-  useDashboardListas,
   useDashboardAnalytics,
 } from '../../hooks/useDashboardQueries';
+import { useEmprestimosAtivosEAtrasados } from '../../hooks/queries/useLoanQueries';
+import { buscarSolicitacoesPendentes } from '../../services/loanRequestService';
 import {
   exportDashboardXlsx,
   exportDashboardPdf,
@@ -181,7 +187,12 @@ export function DashboardPage() {
     isLoading: isStatsLoading,
     error: statsError,
   } = useDashboardStats();
-  const { solicitacoes, emprestimos } = useDashboardListas();
+  const solicitacoes = useQuery({
+    queryKey: ['dashboard-solicitacoes'],
+    queryFn: buscarSolicitacoesPendentes,
+    staleTime: 1000 * 60 * 1, // 1 minuto
+  });
+  const emprestimos = useEmprestimosAtivosEAtrasados();
   const { statsGerenciais, topLivros, emprestimosPorMes } =
     useDashboardAnalytics();
 
@@ -219,27 +230,26 @@ export function DashboardPage() {
       leitorMatricula: s.leitorMatricula,
       livro: s.livroNome,
       exemplarTombo: s.exemplarTombo,
-      solicitacao: new Date(s.dataSolicitacao),
+      solicitacao: fromIsoDate(toLibraryDay(s.dataSolicitacao)),
       rawDataSolicitacao: s.dataSolicitacao,
     }));
   }, [solicitacoes.data]);
 
+  // Fora do memo: depois da meia-noite, o próximo render já usa o novo dia.
+  const hoje = toLibraryDay(new Date());
+
   const emprestimosProcessados = useMemo<EmprestimoVencer[]>(() => {
     if (!emprestimos.data) return [];
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-
     return emprestimos.data
       .map((e: EmprestimoAtivoDTO) => {
         const dataDevolucao = new Date(e.dataDevolucao + 'T00:00:00');
-        dataDevolucao.setHours(0, 0, 0, 0);
 
         let statusVencimento: EmprestimoVencer['statusVencimento'] = 'ativo';
         if (e.statusEmprestimo === 'ATRASADO') {
           statusVencimento = 'atrasado';
-        } else if (dataDevolucao.getTime() < hoje.getTime()) {
+        } else if (e.dataDevolucao < hoje) {
           statusVencimento = 'atrasado';
-        } else if (dataDevolucao.getTime() === hoje.getTime()) {
+        } else if (e.dataDevolucao === hoje) {
           statusVencimento = 'vence-hoje';
         }
 
@@ -257,7 +267,7 @@ export function DashboardPage() {
         };
       })
       .filter((item) => item.statusVencimento !== 'ativo');
-  }, [emprestimos.data, i18n.language]);
+  }, [emprestimos.data, hoje, i18n.language]);
 
   const requestsCardRef = useRef<HTMLDivElement>(null);
   const overdueCardRef = useRef<HTMLDivElement>(null);
@@ -287,7 +297,7 @@ export function DashboardPage() {
   const filteredMonthly = useMemo(() => {
     const src = emprestimosPorMes.data ?? [];
     if (period === 'ytd') {
-      const year = new Date().getFullYear();
+      const year = fromIsoDate(toLibraryDay(new Date())).getFullYear();
       return src.filter(
         (item) => new Date(`${item.mes}T00:00:00`).getFullYear() === year,
       );
@@ -502,7 +512,7 @@ export function DashboardPage() {
         });
         return;
       }
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = toIsoDate(new Date());
       const filename = `lumilivre-dashboard-${stamp}.${format}`;
       if (format === 'xlsx') {
         await exportDashboardXlsx(report, filename);

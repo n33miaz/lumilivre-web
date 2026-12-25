@@ -46,6 +46,32 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.object.callee.property.name='toISOString']:matches([callee.property.name='split'][arguments.0.value='T'], [callee.property.name=/^(slice|substring)$/][arguments.0.value=0][arguments.1.value=10])",
+          message:
+            "toISOString() dá o dia em UTC. Use toLibraryDay de 'src/utils/formatters' para o dia da biblioteca ou toIsoDate para o dia do aparelho.",
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='split'][arguments.0.value='T']:not([callee.object.callee.property.name='toISOString'])",
+          message:
+            "split('T') de um instante dá o dia em UTC. Use toLibraryDay de 'src/utils/formatters' para o dia da biblioteca ou toCalendarDay para um dia do calendário.",
+        },
+        {
+          selector:
+            "NewExpression[callee.name='Date'][arguments.length=1][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/]",
+          message:
+            "new Date('yyyy-mm-dd') lê meia-noite em UTC. Use fromIsoDate de 'src/utils/formatters'.",
+        },
+      ],
+    },
+  },
+  {
     files: ['src/schemas/zod.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },

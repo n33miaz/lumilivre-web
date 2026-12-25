@@ -1,5 +1,6 @@
 import api from './api';
 import type { Page } from '../types';
+import { fromLibraryDay } from '../utils/formatters';
 
 const loanStatusToPt = (status?: string | null) => {
   switch (status) {
@@ -12,25 +13,6 @@ const loanStatusToPt = (status?: string | null) => {
     default:
       return 'ATIVO';
   }
-};
-
-const toOffsetDateTime = (date: string) => {
-  if (!date) return '';
-  if (date.includes('T')) return date;
-
-  const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (isoDateMatch) {
-    return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}T12:00:00-03:00`;
-  }
-
-  const brDateMatch = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+\d{2}:\d{2}(?::\d{2})?)?$/.exec(
-    date,
-  );
-  if (brDateMatch) {
-    return `${brDateMatch[3]}-${brDateMatch[2]}-${brDateMatch[1]}T12:00:00-03:00`;
-  }
-
-  return `${date}T12:00:00-03:00`;
 };
 
 const mapLoanListItem = (item: Record<string, unknown>): EmprestimoListagemDTO => ({
@@ -234,8 +216,8 @@ export const cadastrarEmprestimo = async (payload: EmprestimoPayload) => {
   const response = await api.post('/api/loans', {
     readerRegistrationNumber: payload.leitor_matricula,
     copyCode: payload.exemplar_tombo,
-    borrowedAt: toOffsetDateTime(payload.data_emprestimo),
-    dueAt: toOffsetDateTime(payload.data_devolucao),
+    borrowedAt: fromLibraryDay(payload.data_emprestimo),
+    dueAt: fromLibraryDay(payload.data_devolucao),
   });
   return response.data;
 };
@@ -247,8 +229,8 @@ export const atualizarEmprestimo = async (
   const response = await api.put(`/api/loans/${id}`, {
     readerRegistrationNumber: payload.leitor_matricula,
     copyCode: payload.exemplar_tombo,
-    borrowedAt: toOffsetDateTime(payload.data_emprestimo),
-    dueAt: toOffsetDateTime(payload.data_devolucao),
+    borrowedAt: fromLibraryDay(payload.data_emprestimo),
+    dueAt: fromLibraryDay(payload.data_devolucao),
   });
   return response.data;
 };

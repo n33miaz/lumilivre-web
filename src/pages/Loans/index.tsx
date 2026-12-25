@@ -22,7 +22,7 @@ import {
   useEmprestimoStatusSummary,
 } from '../../hooks/queries/useLoanQueries';
 import { type EmprestimoListagemDTO } from '../../services/loanService';
-import { formatarNome } from '../../utils/formatters';
+import { formatarNome, fromIsoDate, toLibraryDay } from '../../utils/formatters';
 import { useTablePageSize } from '../../hooks/useTablePageSize';
 
 type StatusEmprestimoDisplay =
@@ -51,11 +51,9 @@ interface EmprestimoDisplay {
   rawDataDevolucao: string;
 }
 
-const formatarDataIso = (dataIso: string): string => {
-  if (!dataIso) return '-';
-  const [dataPart] = dataIso.split('T');
-  if (!dataPart) return '-';
-  const [ano, mes, dia] = dataPart.split('-');
+const formatarDia = (diaIso: string): string => {
+  if (!diaIso) return '-';
+  const [ano, mes, dia] = diaIso.split('-');
   return `${dia}/${mes}/${ano}`;
 };
 
@@ -238,16 +236,18 @@ export function EmprestimosPage() {
     return `${backendKey},${sortConfig.direction}`;
   }, [sortConfig]);
 
+  // Fora dos memos: depois da meia-noite, o próximo render já usa o novo dia.
+  const hoje = toLibraryDay(new Date());
+
   const filtersForHook = useMemo(() => {
     const filtrosParaApi: Record<string, unknown> = { ...activeFilters };
     if (filtrosParaApi.statusEmprestimo === 'VENCE_HOJE') {
-      const hoje = new Date().toISOString().split('T')[0];
       filtrosParaApi.dataDevolucao = hoje;
       filtrosParaApi.dataDevolucaoInicio = hoje;
       delete filtrosParaApi.statusEmprestimo;
     }
     return cleanFilters(filtrosParaApi);
-  }, [activeFilters]);
+  }, [activeFilters, hoje]);
 
   const {
     data: pageData,
@@ -267,31 +267,27 @@ export function EmprestimosPage() {
 
   const emprestimos = useMemo<EmprestimoDisplay[]>(() => {
     if (!pageData?.content) return [];
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
+    const inicioDeHoje = fromIsoDate(hoje).getTime();
 
     return pageData.content.map(
       (item: EmprestimoListagemDTO, index: number) => {
-        const dataDevolucaoObj = new Date(item.dataDevolucao);
-        dataDevolucaoObj.setHours(0, 0, 0, 0);
+        const diaEmprestimo = toLibraryDay(item.dataEmprestimo);
+        const diaDevolucao = toLibraryDay(item.dataDevolucao);
+        const diaRetorno = toLibraryDay(item.dataRetorno);
 
-        let devolvidoComAtraso = false;
-        if (item.dataRetorno) {
-          const dataRetornoObj = new Date(item.dataRetorno);
-          dataRetornoObj.setHours(0, 0, 0, 0);
-          devolvidoComAtraso =
-            dataRetornoObj.getTime() > dataDevolucaoObj.getTime();
-        }
+        const prazo = fromIsoDate(diaDevolucao).getTime();
+        const devolvidoComAtraso =
+          !!diaRetorno && fromIsoDate(diaRetorno).getTime() > prazo;
 
         let status: StatusEmprestimoDisplay;
         if (item.statusEmprestimo === 'CONCLUIDO') {
           status = 'concluido';
         } else if (
           item.statusEmprestimo === 'ATRASADO' ||
-          dataDevolucaoObj.getTime() < hoje.getTime()
+          prazo < inicioDeHoje
         ) {
           status = 'atrasado';
-        } else if (dataDevolucaoObj.getTime() === hoje.getTime()) {
+        } else if (prazo === inicioDeHoje) {
           status = 'vence-hoje';
         } else {
           status = 'ativo';
@@ -307,20 +303,16 @@ export function EmprestimosPage() {
           leitor: item.nomeLeitor,
           matriculaLeitor: item.matriculaLeitor,
           curso: item.curso || '-',
-          emprestimo: formatarDataIso(item.dataEmprestimo),
-          devolucao: formatarDataIso(item.dataDevolucao),
-          devolvido: formatarDataIso(item.dataRetorno),
+          emprestimo: formatarDia(diaEmprestimo),
+          devolucao: formatarDia(diaDevolucao),
+          devolvido: formatarDia(diaRetorno),
           devolvidoComAtraso,
-          rawDataEmprestimo: item.dataEmprestimo
-            ? item.dataEmprestimo.split('T')[0]
-            : '',
-          rawDataDevolucao: item.dataDevolucao
-            ? item.dataDevolucao.split('T')[0]
-            : '',
+          rawDataEmprestimo: diaEmprestimo,
+          rawDataDevolucao: diaDevolucao,
         };
       },
     );
-  }, [pageData]);
+  }, [pageData, hoje]);
 
   const statusPill = (status: StatusEmprestimoDisplay) => {
     switch (status) {
