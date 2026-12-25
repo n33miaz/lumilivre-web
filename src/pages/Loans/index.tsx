@@ -12,7 +12,11 @@ import {
 
 import { LoanFilter } from '../../features/loans/LoanFilter';
 import { Modal } from '../../components/ui/Modal';
-import { TableSearch } from '../../components/ui/TableSearch';
+import {
+  ListHeader,
+  ListSearch,
+  ListTable,
+} from '../../components/ui/ListTable';
 import { TableFooter } from '../../components/ui/TableFooter';
 import { LoanModalNew } from '../../features/loans/LoanModalNew';
 import { ModalLoanDetails } from '../../features/loans/LoanModalDetails';
@@ -114,50 +118,6 @@ const abaPorStatus = (status: string): LoanTab => {
       return 'all';
   }
 };
-
-function PlusIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
-
-function SlidersIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="21" y1="4" x2="14" y2="4" />
-      <line x1="10" y1="4" x2="3" y2="4" />
-      <line x1="21" y1="12" x2="12" y2="12" />
-      <line x1="8" y1="12" x2="3" y2="12" />
-      <line x1="21" y1="20" x2="16" y2="20" />
-      <line x1="12" y1="20" x2="3" y2="20" />
-      <circle cx="12" cy="4" r="2" fill="currentColor" />
-      <circle cx="10" cy="12" r="2" fill="currentColor" />
-      <circle cx="14" cy="20" r="2" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function EmprestimosPage() {
   const { t } = useTranslation('loan');
@@ -456,31 +416,11 @@ export function EmprestimosPage() {
         emprestimo={emprestimoSelecionado}
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lumi-primary/10 text-lumi-primary dark:bg-lumi-label/10 dark:text-lumi-label">
-            <ArrowRightLeft className="h-6 w-6" />
-          </span>
-          <div>
-            <div className="text-xs font-semibold tracking-wider text-lumi-primary dark:text-lumi-label uppercase">
-              {t('page.eyebrow')}
-            </div>
-            <h1 className="font-display font-extrabold text-3xl text-gray-900 dark:text-white mt-1">
-              {t('page.title')}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {t('page.subtitle')}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="h-10 shrink-0 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md self-start sm:self-center"
-        >
-          <PlusIcon /> {t('button.new')}
-        </button>
-      </div>
+      <ListHeader
+        namespace="loan"
+        icon={ArrowRightLeft}
+        onNew={() => setIsModalOpen(true)}
+      />
 
       <div
         role="group"
@@ -519,171 +459,107 @@ export function EmprestimosPage() {
         })}
       </div>
 
-      <div className="flex flex-col gap-3 lg:flex-row">
-        <TableSearch
-          className="flex-1"
-          value={termoBusca}
-          onChange={setTermoBusca}
-          onSubmit={handleBusca}
-          onClear={() => {
-            setTermoBusca('');
-            setFiltroAtivo('');
-            setCurrentPage(1);
-            setActiveLoanTab('all');
-            setFilterParams(filtroVazioObj);
-            setActiveFilters({});
-          }}
-          placeholder={t('search.placeholder')}
-        />
-        <div className="relative shrink-0">
-          <button
-            id="filter-toggle-button"
-            type="button"
-            onClick={() => setIsFilterOpen((prev) => !prev)}
-            className={`h-11 w-full lg:w-auto px-4 rounded-xl bg-white dark:bg-dark-card border inline-flex items-center justify-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200 transition-colors ${
-              isFilterOpen
-                ? 'border-lumi-primary ring-2 ring-lumi-primary'
-                : 'border-gray-200 dark:border-white/10 hover:border-lumi-primary'
-            }`}
-          >
-            <SlidersIcon /> {t('common:action.advanced_filter')}
-          </button>
-          {/* Montado sempre: quem decide render é o `usePresence` do `FilterPanel`.
-              Desmontar aqui matava a animação de fechamento. */}
-          <LoanFilter
-            isOpen={isFilterOpen}
-            onClose={() => setIsFilterOpen(false)}
-            filters={filterParams}
-            onFilterChange={(field, value) =>
-              setFilterParams((prev) => ({ ...prev, [field]: value }))
-            }
-            onApply={handleApplyFilters}
-            onClear={handleClearFilters}
-          />
-        </div>
-      </div>
-
-      {/* Piso de altura só no mobile (ver Leitores): sem ele a tabela ficava com
-          uma linha embaixo dos cards de KPI. Em lg+ o piso sai e ela preenche. */}
-      <div
-        ref={tableContainerRef}
-        className="flex min-h-[22rem] flex-1 flex-col rounded-2xl bg-white dark:bg-dark-card border border-gray-200/70 dark:border-white/5 overflow-hidden lg:min-h-0"
+      <ListSearch
+        value={termoBusca}
+        onChange={setTermoBusca}
+        onSubmit={handleBusca}
+        onClear={() => {
+          setTermoBusca('');
+          setFiltroAtivo('');
+          setCurrentPage(1);
+          setActiveLoanTab('all');
+          setFilterParams(filtroVazioObj);
+          setActiveFilters({});
+        }}
+        placeholder={t('search.placeholder')}
+        isFilterOpen={isFilterOpen}
+        onToggleFilter={() => setIsFilterOpen((prev) => !prev)}
       >
-        <div className="tbl-scroll tbl-fill min-h-0 flex-1">
-          <table className="w-full text-sm">
-            <thead className="tbl-head-dark text-[11px] font-bold uppercase tracking-wider">
-              <tr>
-                <th className="text-center px-5 py-3.5">
-                  {t('table.column.status')}
-                </th>
-                <th className="text-center px-5 py-3.5">
-                  {t('table.column.copy_code')}
-                </th>
-                <th className="text-center px-5 py-3.5">
-                  {t('table.column.book')}
-                </th>
-                <th className="text-center px-5 py-3.5">
-                  {t('table.column.reader')}
-                </th>
-                <th className="text-center px-5 py-3.5">
-                  {t('table.column.borrowed_at')}
-                </th>
-                <th className="text-center px-5 py-3.5">
-                  {t('table.column.returned_at')}
-                </th>
-                <th className="text-center px-5 py-3.5">
-                  {t('table.column.agreed')}
-                </th>
-                <th className="text-center px-5 py-3.5">
-                  {t('common:actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-gray-400">
-                    …
-                  </td>
-                </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-red-500">
-                    {t('error.load')}
-                  </td>
-                </tr>
-              ) : emprestimos.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-gray-400">
-                    {t('common:empty')}
-                  </td>
-                </tr>
-              ) : (
-                emprestimos.map((emp) => {
-                  const pill = statusPill(emp.status);
-                  return (
-                    <tr
-                      key={emp.id}
-                      className="border-t border-gray-100 dark:border-white/5 row-hover"
-                    >
-                      <td className="px-5 py-3 text-center">
-                        <span className={pill.class}>
-                          <span className="dot" />
-                          {pill.label}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-center font-mono text-xs text-gray-500">
-                        {emp.tombo}
-                      </td>
-                      <td className="px-5 py-3 text-center text-gray-700 dark:text-gray-200 max-w-[260px] truncate">
-                        {emp.livro}
-                      </td>
-                      <td className="px-5 py-3 text-center font-semibold text-gray-800 dark:text-white truncate">
-                        {formatarNome(emp.leitor)}
-                      </td>
-                      <td className="px-5 py-3 text-center text-gray-600 dark:text-gray-300 text-sm">
-                        {emp.emprestimo}
-                      </td>
-                      <td className="px-5 py-3 text-center text-sm">
-                        {emp.devolvido && emp.devolvido !== '-' ? (
-                          <span
-                            className={`font-semibold ${
-                              emp.devolvidoComAtraso
-                                ? 'text-red-600 dark:text-red-400'
-                                : 'text-emerald-600 dark:text-emerald-400'
-                            }`}
-                            title={
-                              emp.devolvidoComAtraso
-                                ? t('returned_late')
-                                : undefined
-                            }
-                          >
-                            {emp.devolvido}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-center font-semibold text-gray-800 dark:text-white">
-                        {emp.devolucao}
-                      </td>
-                      <td className="px-5 py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleAbrirDetalhes(emp)}
-                          className="pill pill-purple hover:bg-lumi-primary hover:text-white"
-                        >
-                          {t('common:button.details')}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <LoanFilter
+          isOpen={isFilterOpen}
+          onClose={() => setIsFilterOpen(false)}
+          filters={filterParams}
+          onFilterChange={(field, value) =>
+            setFilterParams((prev) => ({ ...prev, [field]: value }))
+          }
+          onApply={handleApplyFilters}
+          onClear={handleClearFilters}
+        />
+      </ListSearch>
 
+      <ListTable
+        ref={tableContainerRef}
+        columns={[
+          t('table.column.status'),
+          t('table.column.copy_code'),
+          t('table.column.book'),
+          t('table.column.reader'),
+          t('table.column.borrowed_at'),
+          t('table.column.returned_at'),
+          t('table.column.agreed'),
+          t('common:actions'),
+        ]}
+        isLoading={isLoading}
+        error={error ? t('error.load') : ''}
+        rows={emprestimos.map((emp) => {
+          const pill = statusPill(emp.status);
+          return (
+            <tr
+              key={emp.id}
+              className="border-t border-gray-100 dark:border-white/5 row-hover"
+            >
+              <td className="px-5 py-3 text-center">
+                <span className={pill.class}>
+                  <span className="dot" />
+                  {pill.label}
+                </span>
+              </td>
+              <td className="px-5 py-3 text-center font-mono text-xs text-gray-500">
+                {emp.tombo}
+              </td>
+              <td className="px-5 py-3 text-center text-gray-700 dark:text-gray-200 max-w-[260px] truncate">
+                {emp.livro}
+              </td>
+              <td className="px-5 py-3 text-center font-semibold text-gray-800 dark:text-white truncate">
+                {formatarNome(emp.leitor)}
+              </td>
+              <td className="px-5 py-3 text-center text-gray-600 dark:text-gray-300 text-sm">
+                {emp.emprestimo}
+              </td>
+              <td className="px-5 py-3 text-center text-sm">
+                {emp.devolvido && emp.devolvido !== '-' ? (
+                  <span
+                    className={`font-semibold ${
+                      emp.devolvidoComAtraso
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                    title={
+                      emp.devolvidoComAtraso ? t('returned_late') : undefined
+                    }
+                  >
+                    {emp.devolvido}
+                  </span>
+                ) : (
+                  <span className="text-gray-400">—</span>
+                )}
+              </td>
+              <td className="px-5 py-3 text-center font-semibold text-gray-800 dark:text-white">
+                {emp.devolucao}
+              </td>
+              <td className="px-5 py-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => handleAbrirDetalhes(emp)}
+                  className="pill pill-purple hover:bg-lumi-primary hover:text-white"
+                >
+                  {t('common:button.details')}
+                </button>
+              </td>
+            </tr>
+          );
+        })}
+      >
         <TableFooter
           allowAutoPageSize
           pageSizeValue={pageSizeChoice}
@@ -702,7 +578,7 @@ export function EmprestimosPage() {
           }}
           onPageChange={setCurrentPage}
         />
-      </div>
+      </ListTable>
     </section>
   );
 }

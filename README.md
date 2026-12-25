@@ -238,7 +238,6 @@ flowchart TD
 ```
 src/
   App.tsx · main.tsx
-  api/               (mutator Axios)
   components/        (ui, shared, ErrorBoundary, QueryErrorBridge, RoleProtectedRoute)
   contexts/          (AuthContext, ThemeContext, ToastContext, LocaleContext)
   features/          (admin, books, contents, landing, loans, readers, users)

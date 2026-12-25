@@ -137,7 +137,7 @@ const loadPersistedUser = (): User | null => {
   const token = sessionStorage.getItem(TOKEN_STORAGE_KEY);
 
   const userData =
-    token && sessionStorage.getItem(USER_STORAGE_KEY)
+    token && sessionStorage.getItem(USER_STORAGE_KEY) !== null
       ? loadTabUser(token)
       : takeSharedUser(token);
 

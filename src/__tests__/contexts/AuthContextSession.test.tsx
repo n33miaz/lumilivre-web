@@ -272,6 +272,15 @@ describe('AuthContext session', () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it('takes an empty tab profile as unreadable, not as missing', () => {
+    localStorage.setItem('user', JSON.stringify(PROFILE));
+    sessionStorage.setItem('user', '');
+    sessionStorage.setItem('authToken', 'jwt-token');
+
+    expect(openTab().result.current.user).toBeNull();
+    expect(sessionStorage.getItem('authToken')).toBeNull();
+  });
+
   it('reads a valid tab profile', () => {
     sessionStorage.setItem('user', JSON.stringify(PROFILE));
     sessionStorage.setItem('authToken', 'jwt-token');
